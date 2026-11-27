@@ -22,7 +22,8 @@ import numpy as np
 
 def analyse_and_select(video_path, analysis_fps=4.0, max_gap=2.0, min_gap=0.5,
                         min_matches=20, min_inlier_ratio=0.20,
-                        min_movement=5.0, max_movement=120.0):
+                        min_movement=5.0, max_movement=120.0,
+                        hard_gap_multiplier=4.0, min_sharpness_floor=0.0):
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise RuntimeError(f'Cannot open video: {video_path}')
@@ -60,7 +61,7 @@ def analyse_and_select(video_path, analysis_fps=4.0, max_gap=2.0, min_gap=0.5,
         raise RuntimeError('No frames analysed')
 
     sharp_values = np.array([c['sharpness'] for c in candidates])
-    threshold = max(100.0, float(np.percentile(sharp_values, 10)) * 0.65)
+    threshold = max(100.0, float(np.percentile(sharp_values, 10)) * 0.65, min_sharpness_floor)
 
     def compare(a, b):
         result = {'matches': 0, 'inlier_ratio': 0.0, 'movement': 0.0}
@@ -90,6 +91,10 @@ def analyse_and_select(video_path, analysis_fps=4.0, max_gap=2.0, min_gap=0.5,
 
     selected = [next((c for c in candidates if c['sharpness'] >= threshold), candidates[0])]
     rejected_gaps = []
+    hard_gap = max_gap * hard_gap_multiplier
+    # Sharpest candidate seen since the last selection that still failed the match
+    # check against it; used to force a fresh anchor if the stale one never recovers.
+    pending_best = None
 
     print('Selecting frames...', flush=True)
     for i, candidate in enumerate(candidates):
@@ -105,20 +110,24 @@ def analyse_and_select(video_path, analysis_fps=4.0, max_gap=2.0, min_gap=0.5,
         if is_good(result):
             candidate.update(result)
             selected.append(candidate)
-        elif gap >= max_gap:
-            options = [c for c in candidates if last['time'] < c['time'] < candidate['time']
-                       and c['sharpness'] >= threshold]
-            valid = [(opt, compare(last, opt)) for opt in options]
-            valid = [(opt, r) for opt, r in valid if is_good(r)]
-            if valid:
-                best, best_result = max(valid, key=lambda x: x[0]['sharpness'])
-                best.update(best_result)
-                selected.append(best)
-            else:
-                rejected_gaps.append({
-                    'start': round(last['time'], 3), 'end': round(candidate['time'], 3),
-                    'duration': round(gap, 3), 'reason': 'No sharp candidate passed matching checks',
-                })
+            pending_best = None
+            continue
+        if pending_best is None or candidate['sharpness'] > pending_best['sharpness']:
+            pending_best = candidate
+        if gap >= hard_gap:
+            # The stale anchor hasn't matched anything for a long stretch: re-testing
+            # every candidate in [last, candidate) against it again would just repeat
+            # comparisons that already failed on their own turn (same anchor, same
+            # result) at O(gap^2) cost. Force-anchor on the sharpest frame seen in
+            # this stretch instead, so later candidates get a fresh, closer reference
+            # rather than drifting further from an ever-more-distant "last".
+            rejected_gaps.append({
+                'start': round(last['time'], 3), 'end': round(pending_best['time'], 3),
+                'duration': round(pending_best['time'] - last['time'], 3),
+                'reason': 'No candidate matched the anchor for an extended stretch; forced re-anchor',
+            })
+            selected.append(pending_best)
+            pending_best = None
         if (i + 1) % 300 == 0:
             print(f'Checked {i + 1}/{len(candidates)} | selected {len(selected)}', flush=True)
 
@@ -160,12 +169,20 @@ def main():
     parser.add_argument('--min-inlier-ratio', type=float, default=0.20)
     parser.add_argument('--min-movement', type=float, default=5.0)
     parser.add_argument('--max-movement', type=float, default=120.0)
+    parser.add_argument('--hard-gap-multiplier', type=float, default=4.0,
+                         help='Force a fresh anchor after max-gap * this many seconds of no match (default: 4)')
+    parser.add_argument('--min-sharpness-floor', type=float, default=0.0,
+                         help='Hard lower bound on Laplacian-variance sharpness, overriding the '
+                              'automatic percentile-based threshold when it would be lower. Raise '
+                              'this for footage with a lot of fast-pan motion blur (default: 0, i.e. '
+                              'no override).')
     args = parser.parse_args()
 
     report = analyse_and_select(
         args.video, analysis_fps=args.analysis_fps, max_gap=args.max_gap, min_gap=args.min_gap,
         min_matches=args.min_matches, min_inlier_ratio=args.min_inlier_ratio,
         min_movement=args.min_movement, max_movement=args.max_movement,
+        hard_gap_multiplier=args.hard_gap_multiplier, min_sharpness_floor=args.min_sharpness_floor,
     )
     with open(args.output, 'w', encoding='utf-8') as f:
         json.dump(report, f, indent=2)

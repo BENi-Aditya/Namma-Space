@@ -1,6 +1,107 @@
 {
   "models": [
     {
+      "id": "largeroom_50k_v3_reg",
+      "name": "Large Room",
+      "method": "splatfacto",
+      "step": "50,000 iterations - regularized (max_gauss_ratio 4.0, cull_scale_thresh 0.2) to fix Gaussian fragmentation",
+      "timestamp": "2026-11-26",
+      "splat": "models/largeroom_50k_v3_reg/splat.ply",
+      "splatCount": 976233,
+      "bounds": [
+        2.2,
+        2.9,
+        0.31
+      ],
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "defaultAsset": "gaussian",
+      "units": "uncalibrated reconstruction units",
+      "viewState": {
+        "modelId": "largeroom_50k_v3_reg",
+        "version": 1,
+        "camera": {
+          "position": [
+            -0.4916610418946543,
+            3.551777668181411,
+            0.19666441675786062
+          ],
+          "quaternion": [
+            -0.06706227736434792,
+            0.6754998768767755,
+            0.7307119746542117,
+            -0.07254362405553813
+          ],
+          "target": [
+            1.1102230246251565e-16,
+            1.0999999999999992,
+            1.1102230246251565e-15
+          ],
+          "fov": 50,
+          "near": 0.01,
+          "far": 1000,
+          "zoom": 1
+        },
+        "display": {
+          "grid": true,
+          "speed": "7",
+          "light": "1.2"
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "position": {
+          "x": 0,
+          "y": 1.1,
+          "z": 0
+        },
+        "scale": 1,
+        "crop": {
+          "xMin": "0",
+          "xMax": "100",
+          "yMin": "0",
+          "yMax": "100",
+          "zMin": "0",
+          "zMax": "100",
+          "enabled": true,
+          "showHelper": true
+        },
+        "assetType": "gaussian",
+        "material": {
+          "color": "#d4d4d8",
+          "roughness": "0.4",
+          "metalness": "0.1",
+          "wireframe": false
+        }
+      }
+    },
+    {
+      "id": "largeroom_2dgs",
+      "name": "Large Room (2D Gaussian Splatting)",
+      "method": "2dgs",
+      "step": "30,000 iterations, gsplat native 2DGS rasterizer, same ~970-frame dataset",
+      "timestamp": "2026-11-26",
+      "splat": "models/largeroom_2dgs/splat.ply",
+      "splatCount": 722716,
+      "bounds": [
+        2.2,
+        2.9,
+        0.31
+      ],
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "defaultAsset": "gaussian",
+      "units": "uncalibrated reconstruction units"
+    },
+    {
       "id": "auditorium_30k_room_only",
       "name": "Auditorium - Cleaned (COLMAP-supported)",
       "method": "splatfacto",
@@ -364,7 +465,173 @@
       "movementSpeedScale": 0.07,
       "maxScreenSpaceSplatSize": 16,
       "renderPixelRatioScale": 0.85
+    },
+    {
+      "id": "newroom",
+      "name": "New Room",
+      "method": "splatfacto",
+      "step": "30,000 iterations",
+      "timestamp": "2026-11-26",
+      "splat": "models/newroom/splat.ply",
+      "defaultAsset": "gaussian",
+      "units": "uncalibrated reconstruction units",
+      "splatCount": 1399220,
+      "cameraUp": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "img2988",
+      "name": "Img2988 Room",
+      "method": "splatfacto",
+      "step": "30,000 iterations - regularized, post-filtered (needle_score>3.0 & scale>0.003 removed, 20.8%)",
+      "timestamp": "2026-11-27",
+      "splat": "models/img2988/splat_needle_v2.ply",
+      "defaultAsset": "gaussian",
+      "units": "uncalibrated reconstruction units",
+      "splatCount": 1652844,
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "viewState": {
+        "modelId": "img2988",
+        "version": 1,
+        "camera": {
+          "position": [
+            -0.02,
+            -0.12,
+            -0.04
+          ],
+          "quaternion": [
+            0.698640544934844,
+            0.0,
+            0.0,
+            0.7154728429319623
+          ],
+          "target": [
+            -0.02,
+            0.3,
+            -0.05
+          ],
+          "fov": 50,
+          "near": 0.01,
+          "far": 1000,
+          "zoom": 1
+        },
+        "display": {
+          "grid": true,
+          "speed": "7",
+          "light": "1.2"
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": 1,
+        "crop": {
+          "xMin": "0",
+          "xMax": "100",
+          "yMin": "0",
+          "yMax": "100",
+          "zMin": "0",
+          "zMax": "100",
+          "enabled": true,
+          "showHelper": false
+        },
+        "assetType": "gaussian",
+        "material": {
+          "color": "#d4d4d8",
+          "roughness": "0.4",
+          "metalness": "0.1",
+          "wireframe": false
+        }
+      }
+    },
+    {
+      "id": "img2990",
+      "name": "Img2990 Office Lobby",
+      "method": "splatfacto",
+      "step": "30,000 iterations - regularized, post-filtered (needle_score>6.0 & scale>0.003 removed, 19.1%), 703/718 frames registered (97.9%)",
+      "timestamp": "2026-11-27",
+      "splat": "models/img2990/splat_needle_v1.ply",
+      "defaultAsset": "gaussian",
+      "units": "uncalibrated reconstruction units",
+      "splatCount": 2397786,
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "viewState": {
+        "modelId": "img2990",
+        "version": 1,
+        "camera": {
+          "position": [
+            0.0902171164751053,
+            -0.7920075708627700,
+            -0.0918165601789951
+          ],
+          "quaternion": [
+            0.7071067811865475,
+            0.0,
+            0.0,
+            0.7071067811865476
+          ],
+          "target": [
+            0.0902171164751053,
+            0.9152017050981519,
+            -0.0918165601789951
+          ],
+          "fov": 50,
+          "near": 0.01,
+          "far": 1000,
+          "zoom": 1
+        },
+        "display": {
+          "grid": true,
+          "speed": "7",
+          "light": "1.2"
+        },
+        "rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": 1,
+        "crop": {
+          "xMin": "0",
+          "xMax": "100",
+          "yMin": "0",
+          "yMax": "100",
+          "zMin": "0",
+          "zMax": "100",
+          "enabled": true,
+          "showHelper": false
+        },
+        "assetType": "gaussian",
+        "material": {
+          "color": "#d4d4d8",
+          "roughness": "0.4",
+          "metalness": "0.1",
+          "wireframe": false
+        }
+      }
     }
   ],
-  "latest": "auditorium_30k_room_only"
+  "latest": "img2990"
 }
