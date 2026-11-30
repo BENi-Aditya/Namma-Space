@@ -221,6 +221,106 @@
             font-weight: 700;
         }
 
+        /* Point-of-Interest tour bar (Matterport-style zone switcher) */
+        .poi-bar {
+            position: absolute;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9;
+            display: flex;
+            gap: 4px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-mid);
+            padding: 4px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+            pointer-events: auto;
+            max-width: 90vw;
+            overflow-x: auto;
+        }
+
+        .poi-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-secondary);
+            padding: 7px 16px;
+            font-family: var(--font-sans);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .poi-btn:hover {
+            color: var(--text-bright);
+            background: var(--bg-hover);
+            border-color: var(--border-mid);
+        }
+
+        .poi-btn.active {
+            color: #000000;
+            background: #3b82f6;
+            border-color: #3b82f6;
+            font-weight: 700;
+        }
+
+        /* Cross-model POI search */
+        .poi-search-panel {
+            position: absolute;
+            top: 60px;
+            left: 14px;
+            z-index: 20;
+            width: 320px;
+            max-width: 90vw;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-mid);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+            pointer-events: auto;
+        }
+
+        .poi-search-input {
+            width: 100%;
+            box-sizing: border-box;
+            background: var(--bg-surface);
+            border: none;
+            border-bottom: 1px solid var(--border-mid);
+            color: var(--text-bright);
+            font-family: var(--font-sans);
+            font-size: 13px;
+            padding: 10px 12px;
+            outline: none;
+        }
+
+        .poi-search-results { max-height: 260px; overflow-y: auto; }
+
+        .poi-search-result {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 8px 12px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-dim);
+        }
+
+        .poi-search-result:hover, .poi-search-result.active {
+            background: var(--bg-hover);
+        }
+
+        .poi-search-result .poi-result-name {
+            color: var(--text-bright);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .poi-search-result .poi-result-model {
+            color: var(--text-secondary);
+            font-size: 11px;
+            letter-spacing: 0.03em;
+        }
+
+        .poi-search-empty { padding: 10px 12px; color: var(--text-secondary); font-size: 12px; }
+
         .tool-btn kbd {
             font-family: var(--font-mono);
             font-size: 10px;
@@ -841,6 +941,16 @@
             <select id="model-dropdown" class="model-select" title="Switch 3D Model">
                 <option value="IMG_2008">IMG_2008</option>
             </select>
+            <button id="btn-poi-search" class="save-pos-btn" title="Search points of interest" style="display:none">🔍 Find a place</button>
+        </div>
+
+        <!-- Cross-model POI search: indexes every model's poiConfig, so typing a zone name
+             (e.g. "stage") finds it even in a room that isn't currently loaded, and picking a
+             result switches model (if needed) then selects it. Hidden until the index has at
+             least one entry - rooms with no poiConfig contribute nothing and are unaffected. -->
+        <div id="poi-search-panel" class="poi-search-panel" style="display:none">
+            <input id="poi-search-input" class="poi-search-input" type="text" placeholder="Search points of interest…" autocomplete="off">
+            <div id="poi-search-results" class="poi-search-results"></div>
         </div>
 
         <div class="gizmo-toolbar">
@@ -870,6 +980,10 @@
             </div>
         </div>
     </header>
+
+    <!-- Point-of-Interest tour bar (Matterport-style zone switcher). Empty/hidden unless the
+         active model has a poiConfig - opt-in per model, no effect on any other room. -->
+    <div id="poi-bar" class="poi-bar" style="display:none"></div>
 
     <div id="viewer-status" role="status" aria-live="polite">Loading model manifest…</div>
 
@@ -1215,9 +1329,761 @@
         const scratchMoveStep = new THREE.Vector3();
         const scratchLookEuler = new THREE.Euler();
         const scratchLookDirection = new THREE.Vector3();
+        const scratchUpAlignQuat = new THREE.Quaternion();
+        const scratchInvUpAlignQuat = new THREE.Quaternion();
+        const scratchLocalQuat = new THREE.Quaternion();
+        const WORLD_UP_Y = new THREE.Vector3(0, 1, 0);
+        const scratchCropNormal = new THREE.Vector3();
+        const scratchCropPoint = new THREE.Vector3();
+
+        // Room-boundary collision (Matterport-style walkthrough, Priority 1).
+        // `activeBoundary` is null when the current model has no boundaryConfig - movement is
+        // then unconstrained exactly as before this feature existed, for every other model.
+        let activeBoundary = null;
+        const boundaryCache = {};
+
+        async function loadBoundaryConfig(selectedModel) {
+            activeBoundary = null;
+            lastValidX = null;
+            lastValidY = null;
+            const path = selectedModel?.boundaryConfig;
+            if (!path) return;
+            try {
+                if (!boundaryCache[path]) {
+                    const res = await fetch(path, { cache: 'no-store' });
+                    if (!res.ok) throw new Error(`Boundary HTTP ${res.status}`);
+                    const data = await res.json();
+                    const bytes = Uint8Array.from(atob(data.walkableBits), c => c.charCodeAt(0));
+                    boundaryCache[path] = { data, bytes };
+                }
+                activeBoundary = boundaryCache[path];
+            } catch (e) {
+                console.warn('Boundary config failed to load:', e);
+                showToast(`Walkable map unavailable: ${e.message}`);
+                activeBoundary = null;
+            }
+        }
+
+        // --- Point-of-Interest labeling + desktop guide-line navigation ---
+        // Opt-in per model via `poiConfig` (independent of `boundaryConfig`/`activeBoundary` -
+        // a room can have POI tags with no walkable grid at all, as auditorium_30k_room_only
+        // does today). `activePois` is null for every model that doesn't set poiConfig, so the
+        // bar stays hidden and nothing else below runs, exactly as before this feature existed.
+        let activePois = null;
+        let activeNavGraph = null; // { nodes: {id:[x,y,z]}, edges: [[idA,idB],...] } - a hand-authored
+        // waypoint network along the room's real aisles (see the `derivation` note next to
+        // `navGraph` in boundaries/auditorium_30k_room_only.json for how it was built and why a
+        // dense occupancy grid wasn't used for this fan-shaped tiered-seating room). Null for
+        // any model/config that doesn't define one - selectPoi/updatePoiGuide then fall back to
+        // a direct two-point line exactly as before this graph existed.
+        const poiCache = {};
+        let selectedPoiId = null;
+        let poiMarkerGroup = null;
+        let poiPinGeometry = null, poiPinMaterial = null, poiPinActiveMaterial = null;
+        let poiTubeMaterial = null;
+        let poiBeaconTexture = null, poiBeaconMaterial = null;
+        let poiGuideGroup = null;
+        let poiBeaconT = 0;
+        const poiRaycaster = new THREE.Raycaster();
+        const poiNdc = new THREE.Vector2();
+
+        async function loadPoiConfig(selectedModel) {
+            activePois = null;
+            activeNavGraph = null;
+            selectedPoiId = null;
+            clearPoiGuide();
+            const path = selectedModel?.poiConfig;
+            if (!path) { buildPoiBar(); return; }
+            try {
+                if (!poiCache[path]) {
+                    const res = await fetch(path, { cache: 'no-store' });
+                    if (!res.ok) throw new Error(`POI config HTTP ${res.status}`);
+                    poiCache[path] = await res.json();
+                }
+                activePois = poiCache[path].pois || [];
+                activeNavGraph = poiCache[path].navGraph || null;
+            } catch (e) {
+                console.warn('POI config failed to load:', e);
+                showToast(`Points of interest unavailable: ${e.message}`);
+                activePois = null;
+                activeNavGraph = null;
+            }
+            buildPoiBar();
+        }
+
+        function dist3(a, b) {
+            const dx = a[0] - b[0], dy = a[1] - b[1], dz = (a[2] || 0) - (b[2] || 0);
+            return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        // Two obstacle-aware routing strategies, picked per model:
+        //  - If this model has a boundaryConfig (a derived walkable grid - img2990 today), reuse
+        //    the SAME grid A* already built for click-to-move (computeNavPath/gridAStar) instead
+        //    of hand-authoring a second representation of the same room. This is the reusable,
+        //    opt-in architecture from Priority 5: any room that already has a walkable grid gets
+        //    POI routing for free.
+        //  - Otherwise, fall back to a hand-authored waypoint graph (`navGraph` - auditorium
+        //    today, for a room whose geometry didn't derive a clean grid) via Dijkstra from
+        //    whichever graph node is nearest `fromPos`.
+        // Grid routes include a floor-projected start point; graph routes contain only the
+        // authored waypoints. Returns null when the destination is unreachable.
+        function computePoiPath(fromPos, targetId) {
+            if (activeBoundary) {
+                const poi = activePois?.find(p => p.id === targetId);
+                if (!poi) return null;
+                const start = nearestWalkablePosition(fromPos[0], fromPos[1]);
+                const target = nearestWalkablePosition(poi.position[0], poi.position[1]);
+                if (!start || !target) return null;
+                const path2d = computeNavPath(start[0], start[1], target[0], target[1]);
+                if (!path2d) return null;
+                const points = [[start[0], start[1]], ...path2d];
+                const simplified = [points[0]];
+                let i = 0;
+                while (i < points.length - 1) {
+                    let j = points.length - 1;
+                    while (j > i + 1 &&
+                        boundaryResolveMove(points[i][0], points[i][1], points[j][0], points[j][1]) < 1) {
+                        j--;
+                    }
+                    simplified.push(points[j]);
+                    i = j;
+                }
+                const z = activeBoundary.data.floorZ + 0.02;
+                return simplified.map(([x, y]) => [x, y, z]);
+            }
+
+            const graph = activeNavGraph;
+            if (!graph || !graph.nodes || !graph.nodes[targetId]) return null;
+            const nodeIds = Object.keys(graph.nodes);
+            if (!nodeIds.length) return null;
+
+            let nearest = null, nearestDist = Infinity;
+            for (const id of nodeIds) {
+                const d = dist3(fromPos, graph.nodes[id]);
+                if (d < nearestDist) { nearestDist = d; nearest = id; }
+            }
+
+            const adj = {};
+            for (const id of nodeIds) adj[id] = [];
+            for (const [a, b] of graph.edges || []) {
+                if (!graph.nodes[a] || !graph.nodes[b]) continue;
+                const w = dist3(graph.nodes[a], graph.nodes[b]);
+                adj[a].push([b, w]);
+                adj[b].push([a, w]);
+            }
+
+            const distMap = {}, prev = {};
+            for (const id of nodeIds) distMap[id] = Infinity;
+            distMap[nearest] = 0;
+            const visited = new Set();
+            while (visited.size < nodeIds.length) {
+                let u = null, best = Infinity;
+                for (const id of nodeIds) if (!visited.has(id) && distMap[id] < best) { best = distMap[id]; u = id; }
+                if (u === null) break;
+                visited.add(u);
+                if (u === targetId) break;
+                for (const [v, w] of adj[u]) {
+                    if (distMap[u] + w < distMap[v]) { distMap[v] = distMap[u] + w; prev[v] = u; }
+                }
+            }
+            if (distMap[targetId] === undefined || distMap[targetId] === Infinity) return null;
+
+            const nodePath = [];
+            let cur = targetId;
+            while (cur !== undefined) {
+                nodePath.unshift(cur);
+                if (cur === nearest) break;
+                cur = prev[cur];
+            }
+            return nodePath.map(id => graph.nodes[id]);
+        }
+
+        function buildPoiBar() {
+            const bar = document.getElementById('poi-bar');
+            if (!activePois || !activePois.length) {
+                bar.style.display = 'none';
+                bar.innerHTML = '';
+                return;
+            }
+            bar.style.display = 'flex';
+            bar.innerHTML = '';
+            for (const poi of activePois) {
+                const btn = document.createElement('button');
+                btn.className = 'poi-btn';
+                btn.textContent = poi.name;
+                btn.dataset.poiId = poi.id;
+                btn.addEventListener('click', () => selectPoi(poi.id));
+                bar.appendChild(btn);
+            }
+            syncPoiBarActiveState();
+        }
+
+        function syncPoiBarActiveState() {
+            document.querySelectorAll('.poi-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.poiId === selectedPoiId);
+            });
+        }
+
+        function makePoiLabelSprite(text) {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            const pad = 16, fontPx = 34;
+            ctx.font = `700 ${fontPx}px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+            const textWidth = ctx.measureText(text).width;
+            canvas.width = textWidth + pad * 2;
+            canvas.height = fontPx + pad * 1.4;
+            ctx.font = `700 ${fontPx}px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+            ctx.fillStyle = 'rgba(10, 10, 14, 0.82)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.9)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(1.5, 1.5, canvas.width - 3, canvas.height - 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'center';
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            const material = new THREE.SpriteMaterial({ map: texture, depthTest: false, depthWrite: false, transparent: true });
+            const sprite = new THREE.Sprite(material);
+            const worldHeight = 0.018;
+            sprite.scale.set(worldHeight * (canvas.width / canvas.height), worldHeight, 1);
+            sprite.renderOrder = 999;
+            sprite.visible = false;
+            return sprite;
+        }
+
+        function clearPoiMarkers() {
+            if (poiMarkerGroup) {
+                modelGroup.remove(poiMarkerGroup);
+                poiMarkerGroup = null;
+            }
+        }
+
+        function createPoiMarkers() {
+            clearPoiMarkers();
+            if (!activePois || !activePois.length) return;
+            if (!poiPinGeometry) poiPinGeometry = new THREE.OctahedronGeometry(0.025, 0);
+            if (!poiPinMaterial) poiPinMaterial = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+            if (!poiPinActiveMaterial) poiPinActiveMaterial = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+            poiMarkerGroup = new THREE.Group();
+            for (const poi of activePois) {
+                const pin = new THREE.Mesh(poiPinGeometry, poiPinMaterial);
+                pin.position.set(poi.position[0], poi.position[1], poi.position[2] + 0.05);
+                pin.userData.poiId = poi.id;
+                poiMarkerGroup.add(pin);
+
+                const label = makePoiLabelSprite(poi.name);
+                label.position.set(poi.position[0], poi.position[1], poi.position[2] + 0.11);
+                label.userData.poiId = poi.id;
+                poiMarkerGroup.add(label);
+            }
+            modelGroup.add(poiMarkerGroup);
+        }
+
+        function handlePoiPinClick(clientX, clientY) {
+            if (!poiMarkerGroup) return false;
+            const rect = renderer.domElement.getBoundingClientRect();
+            poiNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            poiNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            poiRaycaster.setFromCamera(poiNdc, camera);
+            const hits = poiRaycaster.intersectObjects(poiMarkerGroup.children, false);
+            const hit = hits.find(h => h.object.userData.poiId);
+            if (!hit) return false;
+            selectPoi(hit.object.userData.poiId);
+            return true;
+        }
+
+        function clearPoiGuide() {
+            if (poiGuideGroup) {
+                poiGuideGroup.userData.tube?.geometry?.dispose();
+                if (modelGroup) modelGroup.remove(poiGuideGroup);
+                poiGuideGroup = null;
+            }
+        }
+
+        function orientCameraTowardPoi(poi) {
+            const direction = new THREE.Vector3(
+                poi.position[0] - camera.position.x,
+                poi.position[1] - camera.position.y,
+                0
+            );
+            if (direction.lengthSq() < 1e-8) return;
+            direction.normalize();
+
+            const facing = camera.getWorldDirection(new THREE.Vector3());
+            facing.z = 0;
+            if (facing.lengthSq() > 1e-8 && facing.normalize().dot(direction) >= 0.55) return;
+
+            const horizontalDistance = Math.hypot(
+                orbitControls.target.x - camera.position.x,
+                orbitControls.target.y - camera.position.y
+            ) || 1;
+            const target = camera.position.clone().addScaledVector(direction, horizontalDistance);
+            target.z = orbitControls.target.z;
+            camera.lookAt(target);
+            orbitControls.target.copy(target);
+        }
+
+        function selectPoi(id) {
+            if (!activePois) return;
+            const poi = activePois.find(p => p.id === id);
+            if (!poi) return;
+            selectedPoiId = id;
+            orientCameraTowardPoi(poi);
+            syncPoiBarActiveState();
+            poiMarkerGroup?.children.forEach(obj => {
+                if (!obj.userData.poiId) return;
+                if (obj.isMesh) obj.material = obj.userData.poiId === id ? poiPinActiveMaterial : poiPinMaterial;
+                if (obj.isSprite) obj.visible = obj.userData.poiId === id;
+            });
+            clearPoiGuide();
+            poiGuideGroup = new THREE.Group();
+            // Keep the guide legible over noisy splat floors; walkability is enforced by routing.
+            if (!poiBeaconTexture) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                ctx.beginPath();
+                ctx.arc(32, 32, 22, 0, Math.PI * 2);
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 7;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(32, 32, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                poiBeaconTexture = new THREE.CanvasTexture(canvas);
+                poiBeaconTexture.colorSpace = THREE.SRGBColorSpace;
+            }
+            if (!poiBeaconMaterial) {
+                poiBeaconMaterial = new THREE.SpriteMaterial({
+                    map: poiBeaconTexture, depthTest: false, depthWrite: false, transparent: true,
+                });
+            }
+            const beacon = new THREE.Sprite(poiBeaconMaterial);
+            beacon.scale.set(0.1, 0.1, 1);
+            beacon.renderOrder = 501;
+            poiBeaconT = 0.75;
+            poiGuideGroup.add(beacon);
+            if (!poiTubeMaterial) {
+                poiTubeMaterial = new THREE.MeshBasicMaterial({
+                    color: 0x3b82f6, transparent: true, opacity: 0.92, depthTest: false,
+                });
+            }
+            poiGuideGroup.userData = { tube: null, beacon, targetId: id };
+            modelGroup.add(poiGuideGroup);
+            updatePoiGuide(0); // build the initial geometry immediately so there's no 1-frame gap
+            const viaCount = (poiGuideGroup.userData.waypoints?.length || 2) - 2;
+            const routeNote = viaCount > 0 ? ` via ${viaCount} aisle waypoint(s)` : '';
+            showToast(`Guide path to "${poi.name}"${routeNote} — follow the moving ring.`);
+        }
+
+        function updatePoiGuide(delta) {
+            if (!poiGuideGroup || !activePois) return;
+            const poi = activePois.find(p => p.id === poiGuideGroup.userData.targetId);
+            if (!poi || !camera) return;
+
+            // Obstacle-aware routing: when this model ships a navGraph - a waypoint network
+            // authored along its real aisles - route through it instead of a straight line, so
+            // the guide bends along the rows/aisles rather than cutting through solid seating
+            // blocks. Recomputed every frame (the graph is tiny, so this is cheap) so the route
+            // keeps adapting as the camera moves. Falls back to a direct two-point line when no
+            // graph covers this model/target.
+            const fromArr = camera.position.toArray();
+            const graphWaypoints = computePoiPath(fromArr, poi.id);
+            const waypoints = graphWaypoints && graphWaypoints.length
+                ? (activeBoundary ? graphWaypoints : [fromArr, ...graphWaypoints])
+                : [fromArr, poi.position];
+
+            // Use straight segments so smoothing cannot bend an obstacle-safe path through a
+            // blocked corner. A narrow tube stays visible consistently across browsers.
+            let { tube, beacon } = poiGuideGroup.userData;
+            if (tube) { poiGuideGroup.remove(tube); tube.geometry.dispose(); }
+            const points = waypoints.map(p => new THREE.Vector3(...p));
+            const curve = new THREE.CurvePath();
+            for (let i = 0; i < points.length - 1; i++) {
+                curve.add(new THREE.LineCurve3(points[i], points[i + 1]));
+            }
+            const tubeSegments = Math.max(8, (points.length - 1) * 6);
+            const tubeGeo = new THREE.TubeGeometry(curve, tubeSegments, 0.002, 6, false);
+            tube = new THREE.Mesh(tubeGeo, poiTubeMaterial);
+            tube.renderOrder = 500;
+            poiGuideGroup.add(tube);
+            poiGuideGroup.userData.tube = tube;
+            poiGuideGroup.userData.waypoints = waypoints;
+
+            const finalTarget = waypoints[waypoints.length - 1];
+            if (camera.position.distanceTo(new THREE.Vector3(...finalTarget)) < 0.05) {
+                clearPoiGuide();
+                showToast("You've arrived.");
+                return;
+            }
+
+            // A bright floor ring advances along the visible route toward the destination.
+            const pathLength = curve.getLength();
+            if (pathLength < 1e-6) { beacon.position.set(...finalTarget); return; }
+            const beaconStartT = 0.75;
+            const beaconSpan = 0.25;
+            const cycleDuration = Math.max(3, pathLength * beaconSpan / 0.4);
+            poiBeaconT += delta / cycleDuration * beaconSpan;
+            if (poiBeaconT >= beaconStartT + beaconSpan) poiBeaconT = beaconStartT;
+            beacon.position.copy(curve.getPointAt(poiBeaconT));
+            beacon.position.z += 0.012;
+        }
+
+        function boundaryIsWalkable(worldX, worldY) {
+            if (!activeBoundary) return true;
+            const { data, bytes } = activeBoundary;
+            const col = Math.floor((worldX - data.origin[0]) / data.cellSize);
+            const row = Math.floor((worldY - data.origin[1]) / data.cellSize);
+            if (col < 0 || col >= data.cols || row < 0 || row >= data.rows) return false;
+            const bitIndex = row * data.cols + col;
+            const byte = bytes[bitIndex >> 3];
+            return ((byte >> (7 - (bitIndex & 7))) & 1) === 1;
+        }
+
+        // Resolves a proposed XY move against the walkable grid by sampling sub-steps along
+        // the path (not just the destination), so a single large frame-step can't tunnel
+        // through a wall. Returns how far along [0,1] the move could actually go.
+        function boundaryResolveMove(fromX, fromY, toX, toY) {
+            if (!activeBoundary) return 1;
+            const dx = toX - fromX, dy = toY - fromY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 1e-9) return boundaryIsWalkable(toX, toY) ? 1 : 0;
+            let [previousRow, previousCol] = worldToCell(fromX, fromY);
+            if (!cellWalkable(previousRow, previousCol)) return 0;
+            const stepLen = activeBoundary.data.cellSize * 0.25;
+            const steps = Math.max(1, Math.ceil(dist / stepLen));
+            let lastGoodT = 0;
+            for (let i = 1; i <= steps; i++) {
+                const t = i / steps;
+                const x = fromX + dx * t, y = fromY + dy * t;
+                if (!boundaryIsWalkable(x, y)) return lastGoodT;
+                const [row, col] = worldToCell(x, y);
+                if (row !== previousRow && col !== previousCol &&
+                    (!cellWalkable(row, previousCol) || !cellWalkable(previousRow, col))) return lastGoodT;
+                previousRow = row;
+                previousCol = col;
+                lastGoodT = t;
+            }
+            return lastGoodT;
+        }
+
+        // Last camera XY known to be inside the walkable area. WASD movement and click-to-move
+        // already respect the boundary on their own, but OrbitControls' rotate/zoom/pan do not -
+        // they reposition the camera directly, bypassing boundaryResolveMove entirely. This runs
+        // every frame, after anything else may have moved the camera, as a universal backstop:
+        // if the camera ends up somewhere invalid (through a wall, through the floor/ceiling,
+        // zoomed outside the room), it's snapped back to the last valid spot instead of letting
+        // the escape stand.
+        let lastValidX = null, lastValidY = null;
+        function enforceBoundary() {
+            if (!activeBoundary || !camera) return;
+            const { floorZ, eyeHeightMin, eyeHeightMax } = activeBoundary.data;
+            const clampedZ = THREE.MathUtils.clamp(camera.position.z, floorZ + eyeHeightMin, floorZ + eyeHeightMax);
+            if (clampedZ !== camera.position.z) {
+                orbitControls.target.z += clampedZ - camera.position.z;
+                camera.position.z = clampedZ;
+            }
+            if (lastValidX === null) {
+                const nearest = nearestWalkablePosition(camera.position.x, camera.position.y);
+                if (!nearest) return;
+                lastValidX = nearest[0];
+                lastValidY = nearest[1];
+            }
+            if (!boundaryIsWalkable(camera.position.x, camera.position.y)) {
+                const dx = lastValidX - camera.position.x, dy = lastValidY - camera.position.y;
+                orbitControls.target.x += dx;
+                orbitControls.target.y += dy;
+                camera.position.x = lastValidX;
+                camera.position.y = lastValidY;
+            } else {
+                lastValidX = camera.position.x;
+                lastValidY = camera.position.y;
+            }
+        }
         let movementQualityActive = false;
         let orbitInteracting = false;
-        const accelerationRate = 18.0; // Snappy acceleration and braking
+        const accelerationRate = 26.0; // Snappy acceleration and braking
+
+        // Rooms with a boundaryConfig (Matterport-style walkthrough rooms) default to
+        // first-person drag-to-look, matching the reference tour: no "enter walkthrough" step
+        // needed, you can just press and drag to look around immediately. Models without a
+        // boundary keep the original drag-to-orbit default. Edit mode (alignment/crop) always
+        // uses orbit, since inspecting the model from arbitrary angles is the point of that mode.
+        function applyDefaultInteractionMode() {
+            const editing = !document.body.classList.contains('demo-mode');
+            if (activeBoundary && !editing) {
+                dragLook = true;
+                draggingLook = false;
+                orbitControls.enabled = false;
+                if (document.pointerLockElement) document.exitPointerLock();
+                status('Drag to look around · WASD move · Click the floor to walk there.');
+            } else {
+                dragLook = false;
+                draggingLook = false;
+                orbitControls.enabled = true;
+                if (document.pointerLockElement) document.exitPointerLock();
+                status('Drag to orbit · WASD move · Enter walkthrough for immersive mouse look.');
+            }
+        }
+
+        // --- Matterport-style floor navigation markers + click-to-move (Priority 2) ---
+        let markerGroup = null;
+        let markerGeometry = null;
+        let markerMaterial = null;
+        let autoMove = null; // { waypoints:[[x,y],...], lens:[...], total, duration, elapsed, z, offset }
+        const navRaycaster = new THREE.Raycaster();
+        const navNdc = new THREE.Vector2();
+
+        function clearNavMarkers() {
+            if (markerGroup) {
+                modelGroup.remove(markerGroup);
+                markerGroup = null;
+            }
+        }
+
+        let markerHitGeometry = null;
+        let markerHitMaterial = null;
+        let floorClickGeometry = null;
+        let floorClickMaterial = null;
+
+        function createNavMarkers() {
+            clearNavMarkers();
+            if (!activeBoundary) return;
+            const d = activeBoundary.data;
+            const navPoints = d.navPoints;
+            if (!markerGeometry) markerGeometry = new THREE.RingGeometry(0.035, 0.05, 32);
+            if (!markerMaterial) {
+                markerMaterial = new THREE.MeshBasicMaterial({
+                    color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide
+                });
+            }
+            // RingGeometry has a hole in the middle, which makes the visible ring a frustrating
+            // click target - a tap near its visual center would miss the mesh entirely. Pair it
+            // with a slightly larger, invisible (opacity 0, still raycastable) filled disc that
+            // does the actual hit-testing.
+            if (!markerHitGeometry) markerHitGeometry = new THREE.CircleGeometry(0.08, 24);
+            if (!markerHitMaterial) {
+                markerHitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+            }
+            markerGroup = new THREE.Group();
+            const z = d.floorZ + 0.01;
+
+            // Invisible plane spanning the whole walkable grid, so clicking ANY point on the
+            // floor moves you there - the rings above are visual stopping-point suggestions,
+            // not the only clickable spots. The exact clicked point still gets checked against
+            // boundaryIsWalkable before moving (see handleMarkerClick), so clicking what looks
+            // like floor but is actually outside the derived walkable area is safely rejected.
+            const width = d.cols * d.cellSize, height = d.rows * d.cellSize;
+            if (!floorClickGeometry || floorClickGeometry.parameters.width !== width || floorClickGeometry.parameters.height !== height) {
+                floorClickGeometry = new THREE.PlaneGeometry(width, height);
+            }
+            if (!floorClickMaterial) {
+                floorClickMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+            }
+            const floorMesh = new THREE.Mesh(floorClickGeometry, floorClickMaterial);
+            floorMesh.position.set(d.origin[0] + width / 2, d.origin[1] + height / 2, z);
+            floorMesh.userData.isFloor = true;
+            markerGroup.add(floorMesh);
+
+            for (const pt of navPoints || []) {
+                const ring = new THREE.Mesh(markerGeometry, markerMaterial);
+                ring.position.set(pt.x, pt.y, z);
+                ring.userData.navPoint = pt;
+                markerGroup.add(ring);
+
+                const hitArea = new THREE.Mesh(markerHitGeometry, markerHitMaterial);
+                hitArea.position.set(pt.x, pt.y, z);
+                hitArea.userData.navPoint = pt;
+                markerGroup.add(hitArea);
+            }
+            modelGroup.add(markerGroup);
+        }
+
+        function worldToCell(x, y) {
+            const d = activeBoundary.data;
+            return [Math.floor((y - d.origin[1]) / d.cellSize), Math.floor((x - d.origin[0]) / d.cellSize)];
+        }
+
+        function cellToWorld(row, col) {
+            const d = activeBoundary.data;
+            return [d.origin[0] + (col + 0.5) * d.cellSize, d.origin[1] + (row + 0.5) * d.cellSize];
+        }
+
+        function cellWalkable(row, col) {
+            const d = activeBoundary.data;
+            if (row < 0 || row >= d.rows || col < 0 || col >= d.cols) return false;
+            const bitIndex = row * d.cols + col;
+            const byte = activeBoundary.bytes[bitIndex >> 3];
+            return ((byte >> (7 - (bitIndex & 7))) & 1) === 1;
+        }
+
+        function nearestWalkablePosition(x, y) {
+            if (!activeBoundary) return [x, y];
+            const [row, col] = worldToCell(x, y);
+            if (cellWalkable(row, col)) return [x, y];
+            let nearest = null, bestDistance = Infinity;
+            for (let r = 0; r < activeBoundary.data.rows; r++) {
+                for (let c = 0; c < activeBoundary.data.cols; c++) {
+                    if (!cellWalkable(r, c)) continue;
+                    const point = cellToWorld(r, c);
+                    const distance = (point[0] - x) ** 2 + (point[1] - y) ** 2;
+                    if (distance < bestDistance) {
+                        nearest = point;
+                        bestDistance = distance;
+                    }
+                }
+            }
+            return nearest;
+        }
+
+        // Grid A* (8-directional) between two world points.
+        function gridAStar(fromX, fromY, toX, toY) {
+            const d = activeBoundary.data;
+            const [sr, sc] = worldToCell(fromX, fromY);
+            const [gr, gc] = worldToCell(toX, toY);
+            if (!cellWalkable(sr, sc) || !cellWalkable(gr, gc)) return null;
+            const key = (r, c) => r * d.cols + c;
+            const gScore = new Map([[key(sr, sc), 0]]);
+            const came = new Map();
+            const closed = new Set();
+            const open = [];
+            const heuristic = (r, c) => {
+                const dx = Math.abs(gc - c), dy = Math.abs(gr - r);
+                return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy);
+            };
+            open.push({ r: sr, c: sc, g: 0, f: heuristic(sr, sc) });
+            const neighbors = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+                                [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
+            let iterations = 0;
+            while (open.length > 0 && iterations++ < 20000) {
+                open.sort((a, b) => a.f - b.f);
+                const best = open.shift();
+                const bestKey = key(best.r, best.c);
+                if (best.g !== gScore.get(bestKey) || closed.has(bestKey)) continue;
+                if (best.r === gr && best.c === gc) {
+                    const cells = [];
+                    let curKey = bestKey;
+                    while (came.has(curKey)) {
+                        cells.push(cellToWorld(Math.floor(curKey / d.cols), curKey % d.cols));
+                        curKey = came.get(curKey);
+                    }
+                    cells.reverse();
+                    return [[fromX, fromY], ...cells];
+                }
+                closed.add(bestKey);
+                for (const [dr, dc, cost] of neighbors) {
+                    const nr = best.r + dr, nc = best.c + dc;
+                    if (!cellWalkable(nr, nc)) continue;
+                    if (dr && dc && (!cellWalkable(best.r + dr, best.c) || !cellWalkable(best.r, best.c + dc))) continue;
+                    const nk = key(nr, nc);
+                    if (closed.has(nk)) continue;
+                    const tentativeG = gScore.get(bestKey) + cost;
+                    if (!gScore.has(nk) || tentativeG < gScore.get(nk)) {
+                        gScore.set(nk, tentativeG);
+                        came.set(nk, bestKey);
+                        open.push({ r: nr, c: nc, g: tentativeG, f: tentativeG + heuristic(nr, nc) });
+                    }
+                }
+            }
+            return null; // no path found within the iteration budget
+        }
+
+        function computeNavPath(fromX, fromY, toX, toY) {
+            if (!activeBoundary) return [[toX, toY]];
+            if (boundaryResolveMove(fromX, fromY, toX, toY) >= 1) return [[toX, toY]]; // clear straight line
+            const path = gridAStar(fromX, fromY, toX, toY);
+            return path && path.length > 1 ? path.slice(1) : null;
+        }
+
+        function startAutoMoveTo(toX, toY) {
+            autoMove = null;
+            clearMovement();
+            const start = nearestWalkablePosition(camera.position.x, camera.position.y);
+            if (!start) { showToast('No walkable floor cells are available.'); return; }
+            const fromX = start[0], fromY = start[1];
+            const shiftX = fromX - camera.position.x, shiftY = fromY - camera.position.y;
+            camera.position.x = fromX;
+            camera.position.y = fromY;
+            orbitControls.target.x += shiftX;
+            orbitControls.target.y += shiftY;
+            const rest = computeNavPath(fromX, fromY, toX, toY);
+            if (!rest) { showToast('No walkable path to that point.'); return; }
+            const waypoints = [[fromX, fromY], ...rest];
+            let total = 0;
+            const lens = [];
+            for (let i = 1; i < waypoints.length; i++) {
+                const d = Math.hypot(waypoints[i][0] - waypoints[i - 1][0], waypoints[i][1] - waypoints[i - 1][1]);
+                lens.push(d);
+                total += d;
+            }
+            if (total < 0.01) { showToast('You are already at this destination.'); return; }
+            const WALK_SPEED = 0.6; // world-units/sec; tuned to this room's ~1.8x2.4 scale for a natural pace
+            autoMove = {
+                waypoints, lens, total,
+                duration: Math.max(0.3, total / WALK_SPEED),
+                elapsed: 0,
+                z: camera.position.z,
+                offset: new THREE.Vector3().subVectors(orbitControls.target, camera.position),
+            };
+        }
+
+        function updateAutoMove(delta) {
+            if (!autoMove) return;
+            const movementKeyHeld = ['KeyW', 'w', 'KeyA', 'a', 'KeyS', 's', 'KeyD', 'd'].some(k => keysPressed[k]);
+            if (movementKeyHeld || orbitInteracting) { autoMove = null; return; }
+
+            autoMove.elapsed += delta;
+            const t = Math.min(1, autoMove.elapsed / autoMove.duration);
+            const eased = t * t * (3 - 2 * t); // smoothstep
+            let dist = eased * autoMove.total;
+            const wp = autoMove.waypoints;
+            let x = wp[0][0], y = wp[0][1];
+            for (let i = 0; i < autoMove.lens.length; i++) {
+                const len = autoMove.lens[i];
+                if (dist <= len || i === autoMove.lens.length - 1) {
+                    const segT = len > 1e-9 ? Math.min(1, dist / len) : 1;
+                    const a = wp[i], b = wp[i + 1];
+                    x = a[0] + (b[0] - a[0]) * segT;
+                    y = a[1] + (b[1] - a[1]) * segT;
+                    break;
+                }
+                dist -= len;
+            }
+            camera.position.set(x, y, autoMove.z);
+            orbitControls.target.copy(camera.position).add(autoMove.offset);
+            if (t >= 1) autoMove = null;
+        }
+
+        function handleMarkerClick(clientX, clientY) {
+            if (!markerGroup || autoMove) return;
+            const rect = renderer.domElement.getBoundingClientRect();
+            navNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            navNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            navRaycaster.setFromCamera(navNdc, camera);
+            const hits = navRaycaster.intersectObjects(markerGroup.children, false);
+            if (!hits.length) return;
+            const floorHit = hits.find(h => h.object.userData.isFloor);
+            // A precise ring/marker hit wins regardless of hit order (it and the floor plane
+            // sit at nearly the same height, so z-order between them isn't meaningful here).
+            // Otherwise fall back to wherever on the floor was actually clicked.
+            const markerHit = hits.find(h => h.object.userData.navPoint);
+            if (markerHit) {
+                const pt = markerHit.object.userData.navPoint;
+                startAutoMoveTo(pt.x, pt.y);
+                return;
+            }
+            if (floorHit) {
+                const p = floorHit.point;
+                if (boundaryIsWalkable(p.x, p.y)) {
+                    startAutoMoveTo(p.x, p.y);
+                } else {
+                    showToast("Can't walk there.");
+                }
+            }
+        }
 
         function resetCameraPosition() {
             currentVelocity.set(0, 0, 0);
@@ -1246,6 +2112,7 @@
 
         function updateCameraTraversal(delta) {
             if (!camera || !orbitControls || assetLoading || document.hidden) return;
+            if (autoMove) { updateAutoMove(delta); return; }
 
             const isW = keysPressed['KeyW'] || keysPressed['w'];
             const isS = keysPressed['KeyS'] || keysPressed['s'];
@@ -1300,8 +2167,37 @@
                     setInteractionQuality(true);
                 }
                 const moveStep = scratchMoveStep.copy(currentVelocity).multiplyScalar(delta);
-                camera.position.add(moveStep);
-                orbitControls.target.add(moveStep);
+                const fromX = camera.position.x, fromY = camera.position.y;
+                // Try the full diagonal move first; if a wall blocks it, resolve each axis
+                // independently (classic axis-separated sliding) so moving diagonally into a
+                // wall slides along it instead of stopping dead in the corner.
+                let appliedX, appliedY;
+                const tFull = boundaryResolveMove(fromX, fromY, fromX + moveStep.x, fromY + moveStep.y);
+                if (tFull >= 1) {
+                    appliedX = moveStep.x;
+                    appliedY = moveStep.y;
+                } else {
+                    const tx = boundaryResolveMove(fromX, fromY, fromX + moveStep.x, fromY);
+                    appliedX = moveStep.x * tx;
+                    const ty = boundaryResolveMove(fromX + appliedX, fromY, fromX + appliedX, fromY + moveStep.y);
+                    appliedY = moveStep.y * ty;
+                }
+                let appliedZ = moveStep.z;
+                camera.position.x = fromX + appliedX;
+                camera.position.y = fromY + appliedY;
+                camera.position.z += appliedZ;
+                if (activeBoundary) {
+                    const { floorZ, eyeHeightMin, eyeHeightMax } = activeBoundary.data;
+                    const clampedZ = THREE.MathUtils.clamp(camera.position.z, floorZ + eyeHeightMin, floorZ + eyeHeightMax);
+                    appliedZ -= (camera.position.z - clampedZ);
+                    camera.position.z = clampedZ;
+                }
+                // Move the orbit target by the same post-collision delta so the facing
+                // direction stays put when a wall blocks the position (instead of the view
+                // snapping as if the camera had kept moving).
+                orbitControls.target.x += appliedX;
+                orbitControls.target.y += appliedY;
+                orbitControls.target.z += appliedZ;
             } else if (movementQualityActive && targetVelocity.lengthSq() === 0 && !orbitInteracting) {
                 movementQualityActive = false;
                 setInteractionQuality(false);
@@ -1323,7 +2219,11 @@
         function hideLoader() {
             assetLoading = false;
             document.getElementById('model-dropdown').disabled = false;
-            status(sceneNotice || 'Drag to orbit · WASD move · Enter walkthrough for mouse look. Reconstruction units are uncalibrated.');
+            if (sceneNotice) {
+                status(sceneNotice);
+            } else {
+                applyDefaultInteractionMode();
+            }
             document.getElementById('loader').style.display = 'none';
         }
 
@@ -1336,14 +2236,15 @@
         async function saveModelState(isManual = false) {
             if (PUBLIC_VIEW || !modelGroup || assetLoading) return;
 
-            const savedTarget = camera.getWorldDirection(new THREE.Vector3())
-                .multiplyScalar(Math.max(camera.position.distanceTo(orbitControls.target), 0.1)).add(camera.position);
+            const savedTarget = camera.getWorldDirection(scratchLookDirection)
+                .multiplyScalar(Math.max(camera.position.distanceTo(orbitControls.target), 0.1)).add(camera.position)
+                .toArray();
             const state = {
                 modelId: activeModelId,
                 version: 1,
                 camera: {
                     position: camera.position.toArray(), quaternion: camera.quaternion.toArray(),
-                    target: savedTarget.toArray(), fov: camera.fov,
+                    target: savedTarget, fov: camera.fov,
                     near: camera.near, far: camera.far, zoom: camera.zoom
                 },
                 display: { grid: gridHelper.visible, speed: document.getElementById('hud-cam-speed').value, light: document.getElementById('slider-light').value },
@@ -1491,6 +2392,90 @@
             }
         }
 
+        // --- Cross-model POI search & indexing ---
+        // Scans every model in the manifest that declares a poiConfig (today just
+        // auditorium_30k_room_only, but this scales to however many rooms get one later - it
+        // does not assume a single model) and flattens their POIs into one searchable list, so
+        // typing a zone name finds it even while a different room is loaded. Reuses `poiCache`
+        // (the same per-path cache loadPoiConfig uses) so this costs no extra fetches once a
+        // room has been visited, and costs only one small JSON fetch per poiConfig-bearing room
+        // the first time the index is built.
+        let poiIndex = [];
+
+        async function buildPoiIndex() {
+            const entries = [];
+            for (const model of availableModels) {
+                const path = model.poiConfig;
+                if (!path) continue;
+                try {
+                    if (!poiCache[path]) {
+                        const res = await fetch(path, { cache: 'no-store' });
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        poiCache[path] = await res.json();
+                    }
+                    for (const poi of poiCache[path].pois || []) {
+                        entries.push({ modelId: model.id, modelName: model.name, poiId: poi.id, poiName: poi.name });
+                    }
+                } catch (e) {
+                    console.warn(`POI index: failed to read ${path}:`, e);
+                }
+            }
+            poiIndex = entries;
+            document.getElementById('btn-poi-search').style.display = entries.length ? '' : 'none';
+        }
+
+        function renderPoiSearchResults(query) {
+            const resultsEl = document.getElementById('poi-search-results');
+            const q = query.trim().toLowerCase();
+            const matches = q
+                ? poiIndex.filter(e => e.poiName.toLowerCase().includes(q) || e.modelName.toLowerCase().includes(q))
+                : poiIndex;
+            resultsEl.innerHTML = '';
+            if (!matches.length) {
+                const empty = document.createElement('div');
+                empty.className = 'poi-search-empty';
+                empty.textContent = q ? `No points of interest match "${query}".` : 'No points of interest indexed yet.';
+                resultsEl.appendChild(empty);
+                return;
+            }
+            matches.slice(0, 20).forEach((m, i) => {
+                const row = document.createElement('div');
+                row.className = 'poi-search-result' + (i === 0 ? ' active' : '');
+                row.innerHTML = `<span class="poi-result-name"></span><span class="poi-result-model"></span>`;
+                row.querySelector('.poi-result-name').textContent = m.poiName;
+                row.querySelector('.poi-result-model').textContent = m.modelName;
+                row.addEventListener('click', () => {
+                    closePoiSearch();
+                    switchModelAndSelectPoi(m.modelId, m.poiId);
+                });
+                resultsEl.appendChild(row);
+            });
+        }
+
+        function openPoiSearch() {
+            const panel = document.getElementById('poi-search-panel');
+            panel.style.display = 'block';
+            renderPoiSearchResults('');
+            const input = document.getElementById('poi-search-input');
+            input.value = '';
+            input.focus();
+        }
+
+        function closePoiSearch() {
+            document.getElementById('poi-search-panel').style.display = 'none';
+        }
+
+        async function switchModelAndSelectPoi(modelId, poiId) {
+            if (modelId !== activeModelId) {
+                activeModelId = modelId;
+                document.getElementById('model-dropdown').value = modelId;
+                updateAssetAvailability();
+                const model = availableModels.find(item => item.id === activeModelId);
+                await loadAsset(loadSavedModelState()?.assetType || model?.defaultAsset || 'stl');
+            }
+            selectPoi(poiId);
+        }
+
         function getAssetPath(type) {
             const selected = availableModels.find(m => m.id === activeModelId);
             if (selected) {
@@ -1570,6 +2555,7 @@
                 }
             }
             await fetchModelsManifest();
+            buildPoiIndex(); // not awaited - a few small JSON fetches, fine to finish in the background
 
             const container = document.getElementById('canvas-container');
 
@@ -1653,29 +2639,25 @@
             modelGroup.add(cropBoxHelper); // Attached directly to modelGroup!
 
             setupEventListeners();
+
             document.getElementById('btn-editor').addEventListener('click', () => {
                 const editing = !document.body.classList.toggle('demo-mode');
                 const button = document.getElementById('btn-editor');
                 button.textContent = editing ? 'Exit edit mode' : 'Edit mode';
                 button.setAttribute('aria-expanded', String(editing));
                 if (editing && PUBLIC_VIEW) showToast('Try crop and alignment controls. Edits last for this visit only.');
+                applyDefaultInteractionMode();
             });
             document.getElementById('btn-home').addEventListener('click', () => {
-                dragLook = false;
-                draggingLook = false;
-                orbitControls.enabled = true;
                 clearMovement();
-                if (document.pointerLockElement) document.exitPointerLock();
+                applyDefaultInteractionMode();
                 resetCameraPosition();
             });
             document.getElementById('btn-walk').addEventListener('click', async () => {
                 if (assetLoading || !currentMesh) { status('Wait for the model to load.'); return; }
-                if (dragLook || document.pointerLockElement === renderer.domElement) {
-                    dragLook = false;
-                    orbitControls.enabled = true;
-                    if (document.pointerLockElement) document.exitPointerLock();
-                    status('Walkthrough ended. Drag to orbit · WASD move.');
-                    return;
+                if (document.pointerLockElement === renderer.domElement) {
+                    document.exitPointerLock();
+                    return; // pointerlockchange below restores the default mode
                 }
                 try { await renderer.domElement.requestPointerLock(); }
                 catch (error) { enableDragLook(); }
@@ -1684,7 +2666,11 @@
                 const locked = document.pointerLockElement === renderer.domElement;
                 orbitControls.enabled = !locked;
                 clearMovement();
-                status(locked ? 'Walkthrough: WASD move · Mouse look · Space/Q height · Esc exit. No collision detection.' : 'Drag to orbit · WASD move · Enter walkthrough for first-person mouse look.');
+                if (locked) {
+                    status('Walkthrough: WASD move · Mouse look · Space/Q height · Esc exit.');
+                } else {
+                    applyDefaultInteractionMode();
+                }
             });
             function enableDragLook() {
                 dragLook = true;
@@ -1692,8 +2678,23 @@
                 status('Walkthrough: hold mouse button and drag to look · WASD move · Esc exit. Mouse capture is unavailable in this browser.');
             }
             document.addEventListener('pointerlockerror', enableDragLook);
-            renderer.domElement.addEventListener('mousedown', () => { draggingLook = true; });
-            document.addEventListener('mouseup', () => { draggingLook = false; });
+            let navClickStart = null;
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                draggingLook = true;
+                navClickStart = { x: e.clientX, y: e.clientY, time: performance.now() };
+            });
+            document.addEventListener('mouseup', (e) => {
+                draggingLook = false;
+                if (navClickStart && document.pointerLockElement !== renderer.domElement) {
+                    const dist = Math.hypot(e.clientX - navClickStart.x, e.clientY - navClickStart.y);
+                    if (dist < 6 && performance.now() - navClickStart.time < 600) {
+                        if (!handlePoiPinClick(navClickStart.x, navClickStart.y)) {
+                            handleMarkerClick(navClickStart.x, navClickStart.y);
+                        }
+                    }
+                }
+                navClickStart = null;
+            });
             document.addEventListener('keydown', event => {
                 if (event.code === 'Escape' && dragLook) {
                     dragLook = false;
@@ -1703,28 +2704,76 @@
                     status('Walkthrough ended. Drag to orbit · WASD move.');
                 }
             });
-            document.addEventListener('mousemove', event => {
-                if (document.pointerLockElement !== renderer.domElement && !(dragLook && draggingLook)) return;
-                if (event.movementX || event.movementY) {
+            function applyLookDelta(movementX, movementY) {
+                if (movementX || movementY) {
                     setInteractionQuality(true);
                     setInteractionQuality(false); // debounced restore after the mouse stops
                 }
-                const rotation = scratchLookEuler.setFromQuaternion(camera.quaternion, 'YXZ');
-                rotation.y -= event.movementX * 0.002;
-                rotation.x = THREE.MathUtils.clamp(rotation.x - event.movementY * 0.002, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01);
-                camera.quaternion.setFromEuler(rotation);
+                // camera.up isn't always world Y (these reconstructions are Z-up), so a plain
+                // 'YXZ' Euler decomposition of camera.quaternion treats Y as vertical regardless
+                // of the model's actual up axis - every pitch/yaw delta then leaks into roll and
+                // the view looks increasingly tilted. Decompose/recompose in a basis aligned with
+                // camera.up instead, so yaw stays around "up" and pitch around local "right".
+                const upAlign = scratchUpAlignQuat.setFromUnitVectors(WORLD_UP_Y, camera.up);
+                const invUpAlign = scratchInvUpAlignQuat.copy(upAlign).invert();
+                const localQuat = scratchLocalQuat.copy(camera.quaternion).premultiply(invUpAlign);
+                const rotation = scratchLookEuler.setFromQuaternion(localQuat, 'YXZ');
+                rotation.y -= movementX * 0.002;
+                rotation.x = THREE.MathUtils.clamp(rotation.x - movementY * 0.002, -Math.PI / 2 + 0.01, Math.PI / 2 - 0.01);
+                localQuat.setFromEuler(rotation);
+                camera.quaternion.copy(upAlign).multiply(localQuat);
                 const direction = scratchLookDirection;
                 camera.getWorldDirection(direction);
                 orbitControls.target.copy(camera.position).add(direction);
+            }
+            document.addEventListener('mousemove', event => {
+                if (document.pointerLockElement !== renderer.domElement && !(dragLook && draggingLook)) return;
+                applyLookDelta(event.movementX, event.movementY);
             });
             document.addEventListener('visibilitychange', () => {
                 clearMovement();
                 draggingLook = false;
                 setInteractionQuality(false);
             });
+
+            // Touch drag-to-look, mirroring the mouse dragLook path above (pointer lock has no
+            // touch equivalent, so walkthrough mode on mobile relies on this instead). Only
+            // active while dragLook is engaged - normal orbit-mode touch dragging is left to
+            // OrbitControls' own built-in touch support.
+            let lastTouch = null;
+            let touchStart = null;
+            renderer.domElement.addEventListener('touchstart', (e) => {
+                if (!dragLook || e.touches.length !== 1) return;
+                draggingLook = true;
+                const t = e.touches[0];
+                lastTouch = { x: t.clientX, y: t.clientY };
+                touchStart = { x: t.clientX, y: t.clientY, time: performance.now() };
+            }, { passive: true });
+            renderer.domElement.addEventListener('touchmove', (e) => {
+                if (!dragLook || !draggingLook || e.touches.length !== 1 || !lastTouch) return;
+                e.preventDefault();
+                const t = e.touches[0];
+                applyLookDelta(t.clientX - lastTouch.x, t.clientY - lastTouch.y);
+                lastTouch = { x: t.clientX, y: t.clientY };
+            }, { passive: false });
+            renderer.domElement.addEventListener('touchend', () => {
+                if (!dragLook) return;
+                draggingLook = false;
+                if (touchStart && lastTouch) {
+                    const dist = Math.hypot(lastTouch.x - touchStart.x, lastTouch.y - touchStart.y);
+                    if (dist < 6 && performance.now() - touchStart.time < 600) {
+                        if (!handlePoiPinClick(touchStart.x, touchStart.y)) {
+                            handleMarkerClick(touchStart.x, touchStart.y);
+                        }
+                    }
+                }
+                lastTouch = null;
+                touchStart = null;
+            });
             const selectedModel = availableModels.find(model => model.id === activeModelId);
             updateAssetAvailability();
             loadAsset(loadSavedModelState()?.assetType || selectedModel?.defaultAsset || 'gaussian');
+            window.__debugCheck = { getDropInViewer: () => currentDropInViewer, getRenderer: () => renderer };
             animate();
         }
 
@@ -1793,6 +2842,8 @@
 
             const selectedModel = availableModels.find(model => model.id === activeModelId);
             updateRendererResolution();
+            await loadBoundaryConfig(selectedModel);
+            await loadPoiConfig(selectedModel);
             const modelCameraUp = selectedModel?.cameraUp;
             if (Array.isArray(modelCameraUp) && modelCameraUp.length === 3 && modelCameraUp.every(Number.isFinite)) {
                 camera.up.fromArray(modelCameraUp).normalize();
@@ -1834,6 +2885,9 @@
             currentMesh = null;
             if (originalGeometry) { originalGeometry.dispose(); originalGeometry = null; }
             transformControls.detach();
+            createNavMarkers();
+            createPoiMarkers();
+            applyDefaultInteractionMode();
 
             // 2. Load Gaussian Splats
             if (type === 'gaussian') {
@@ -1844,15 +2898,17 @@
                         halfPrecisionCovariancesOnGPU: true,
                         sharedMemoryForWorkers: false,
                         sphericalHarmonicsDegree: 3,
+                        antialiased: true,
                         maxScreenSpaceSplatSize: selectedModel?.maxScreenSpaceSplatSize ?? 1024
                     });
                     currentDropInViewer = dropInViewer;
+                    // Its invisible callback mesh drives the splat update in onBeforeRender.
                     modelGroup.add(dropInViewer);
 
                     await dropInViewer.addSplatScene(path, {
                         format: GaussianSplats3D.SceneFormat.Ply,
                         showLoadingUI: false,
-                        progressiveLoad: true,
+                        progressiveLoad: false,
                         splatAlphaRemovalThreshold: 0
                     });
 
@@ -2048,28 +3104,38 @@
             }
 
             // 2. Meshes & Point Clouds world clipping planes
+            // Uses scratchCropNormal/scratchCropPoint instead of allocating fresh Vector3s per axis:
+            // Plane.setFromNormalAndCoplanarPoint() copies its inputs, so reuse is safe, and this
+            // function runs on every crop-slider drag tick (many calls/sec), not once per load.
             if (isCroppingEnabled) {
                 const q = modelGroup.quaternion;
-                const nx = new THREE.Vector3(1, 0, 0).applyQuaternion(q).normalize();
-                const ny = new THREE.Vector3(0, 1, 0).applyQuaternion(q).normalize();
-                const nz = new THREE.Vector3(0, 0, 1).applyQuaternion(q).normalize();
+                const normal = scratchCropNormal;
+                const point = scratchCropPoint;
 
-                const pxMin = new THREE.Vector3(cropMinX, 0, 0).applyMatrix4(modelGroup.matrixWorld);
-                const pxMax = new THREE.Vector3(cropMaxX, 0, 0).applyMatrix4(modelGroup.matrixWorld);
-                const pyMin = new THREE.Vector3(0, cropMinY, 0).applyMatrix4(modelGroup.matrixWorld);
-                const pyMax = new THREE.Vector3(0, cropMaxY, 0).applyMatrix4(modelGroup.matrixWorld);
-                const pzMin = new THREE.Vector3(0, 0, cropMinZ).applyMatrix4(modelGroup.matrixWorld);
-                const pzMax = new THREE.Vector3(0, 0, cropMaxZ).applyMatrix4(modelGroup.matrixWorld);
+                normal.set(1, 0, 0).applyQuaternion(q).normalize();
+                point.set(cropMinX, 0, 0).applyMatrix4(modelGroup.matrixWorld);
+                clippingPlanes[0].setFromNormalAndCoplanarPoint(normal, point);
+                normal.negate();
+                point.set(cropMaxX, 0, 0).applyMatrix4(modelGroup.matrixWorld);
+                clippingPlanes[1].setFromNormalAndCoplanarPoint(normal, point);
 
-                clippingPlanes[0].setFromNormalAndCoplanarPoint(nx, pxMin);
-                clippingPlanes[1].setFromNormalAndCoplanarPoint(nx.clone().negate(), pxMax);
-                clippingPlanes[2].setFromNormalAndCoplanarPoint(ny, pyMin);
-                clippingPlanes[3].setFromNormalAndCoplanarPoint(ny.clone().negate(), pyMax);
-                clippingPlanes[4].setFromNormalAndCoplanarPoint(nz, pzMin);
-                clippingPlanes[5].setFromNormalAndCoplanarPoint(nz.clone().negate(), pzMax);
+                normal.set(0, 1, 0).applyQuaternion(q).normalize();
+                point.set(0, cropMinY, 0).applyMatrix4(modelGroup.matrixWorld);
+                clippingPlanes[2].setFromNormalAndCoplanarPoint(normal, point);
+                normal.negate();
+                point.set(0, cropMaxY, 0).applyMatrix4(modelGroup.matrixWorld);
+                clippingPlanes[3].setFromNormalAndCoplanarPoint(normal, point);
+
+                normal.set(0, 0, 1).applyQuaternion(q).normalize();
+                point.set(0, 0, cropMinZ).applyMatrix4(modelGroup.matrixWorld);
+                clippingPlanes[4].setFromNormalAndCoplanarPoint(normal, point);
+                normal.negate();
+                point.set(0, 0, cropMaxZ).applyMatrix4(modelGroup.matrixWorld);
+                clippingPlanes[5].setFromNormalAndCoplanarPoint(normal, point);
             } else {
+                const normal = scratchCropNormal.set(0, 1, 0);
                 for (let i = 0; i < 6; i++) {
-                    clippingPlanes[i].set(new THREE.Vector3(0, 1, 0), 999999);
+                    clippingPlanes[i].set(normal, 999999);
                 }
             }
 
@@ -2162,6 +3228,26 @@
                 updateAssetAvailability();
                 const model = availableModels.find(item => item.id === activeModelId);
                 loadAsset(loadSavedModelState()?.assetType || model?.defaultAsset || 'stl');
+            });
+
+            const poiSearchBtn = document.getElementById('btn-poi-search');
+            const poiSearchInput = document.getElementById('poi-search-input');
+            poiSearchBtn.addEventListener('click', () => {
+                const panel = document.getElementById('poi-search-panel');
+                if (panel.style.display === 'block') closePoiSearch(); else openPoiSearch();
+            });
+            poiSearchInput.addEventListener('input', () => renderPoiSearchResults(poiSearchInput.value));
+            poiSearchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { closePoiSearch(); return; }
+                if (e.key === 'Enter') {
+                    const first = document.querySelector('.poi-search-result');
+                    first?.dispatchEvent(new MouseEvent('click'));
+                }
+            });
+            document.addEventListener('click', (e) => {
+                const panel = document.getElementById('poi-search-panel');
+                if (panel.style.display !== 'block') return;
+                if (!panel.contains(e.target) && e.target !== poiSearchBtn) closePoiSearch();
             });
 
             document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -2399,6 +3485,8 @@
 
             updateCameraTraversal(delta);
             if (document.pointerLockElement !== renderer.domElement && !dragLook) orbitControls.update();
+            enforceBoundary();
+            updatePoiGuide(delta);
             renderer.render(scene, camera);
         }
 

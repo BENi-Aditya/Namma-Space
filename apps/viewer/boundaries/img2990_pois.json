@@ -1,0 +1,13 @@
+{
+  "modelId": "img2990",
+  "pois": [
+    { "id": "vending_machine", "name": "Gredo Vending Machine", "position": [-0.4814, -0.8479, -0.305] },
+    { "id": "lift_area_1", "name": "Lift Area 1", "position": [-0.4814, 0.9521, -0.305] },
+    { "id": "lift_area_2", "name": "Lift Area 2", "position": [0.7186, 0.9521, -0.305] },
+    { "id": "facility_room_1", "name": "Facility Room 1", "position": [0.7186, -0.2479, -0.305] },
+    { "id": "facility_room_2", "name": "Facility Room 2", "position": [0.7186, 0.3521, -0.305] }
+  ],
+  "derivation": {
+    "note": "This room already has a validated walkable grid (boundaries/img2990.json, built in an earlier pass of this session), so unlike auditorium_30k_room_only no hand-authored navGraph was needed here - computePoiPath in viewer.html reuses that grid's own A* (gridAStar/computeNavPath, the same pathfinding already powering click-to-move) directly for POI guide-line routing. POI positions were snapped onto that grid's existing nav-marker columns/rows (x in {-0.4814, 0.1186, 0.7186}, y in {-0.8479, -0.2479, 0.3521, 0.9521}) and matched to named locations from a reference photo of the room: Gredo Vending Machine and Lift Area 1 on the left side near the front and back of the corridor respectively, Lift Area 2 at the back on the right, and Facility Room 1/2 as the two glass-paneled doors partway down the right wall."
+  }
+}

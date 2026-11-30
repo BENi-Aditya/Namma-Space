@@ -1,0 +1,13 @@
+{
+  "modelId": "img2988",
+  "pois": [
+    { "id": "entrance", "name": "Scaler Innovation Lab (Entrance)", "position": [-0.02, 0.30, -0.05] },
+    { "id": "robotics_lab_01", "name": "Robotics Lab 01", "position": [0.08, 0.05, -0.04] },
+    { "id": "drone_lab_02", "name": "Drone Lab 02", "position": [0.18, 0.18, -0.04] },
+    { "id": "xr_lab_03", "name": "XR Lab 03", "position": [0.32, 0.30, -0.04] },
+    { "id": "iot_lab_05", "name": "IoT Lab 05", "position": [-0.02, 0.38, -0.04] }
+  ],
+  "derivation": {
+    "note": "Room and lab labels are retained from frames extracted from the original capture video (IMG_2988.MOV via ffmpeg). Their positions are approximate targets, not measured from retained COLMAP poses or verified against the splat. The IoT Lab 05 target is aligned with the default camera's forward axis per the latest screenshot. IMG_2988 uses a density-derived walkable grid for A* routing, with POI endpoints snapped to nearby walkable cells. Treat route geometry as an approximation until visually checked against the room."
+  }
+}
