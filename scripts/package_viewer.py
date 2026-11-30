@@ -28,6 +28,8 @@ def package(destination):
     for name in ['index.html', 'viewer.html', 'studio.css', 'gallery.js', 'models.json', 'THIRD_PARTY_NOTICES.md']:
         shutil.copy2(source / name, destination / name)
     shutil.copytree(source / 'lib', destination / 'lib', symlinks=False)
+    if (source / 'boundaries').is_dir():
+        shutil.copytree(source / 'boundaries', destination / 'boundaries', symlinks=False)
     for asset in assets:
         source_asset = resolve_asset_path(source, asset)
         target = destination / asset
