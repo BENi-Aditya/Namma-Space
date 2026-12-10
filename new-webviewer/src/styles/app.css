@@ -1,0 +1,3 @@
+/* Standalone page only; a host application supplies its own layout. */
+html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d10; }
+#root { height: 100dvh; }

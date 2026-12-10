@@ -1,0 +1,31 @@
+{
+    "name": "namma-space-viewer",
+    "private": true,
+    "version": "0.1.0",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc --noEmit && vite build",
+        "preview": "vite preview",
+        "test": "vitest run",
+        "predev": "node scripts/copy-assets.mjs",
+        "prebuild": "node scripts/copy-assets.mjs",
+        "make-test-scene": "node scripts/make-test-scene.mjs",
+        "pretest": "node scripts/make-test-scene.mjs"
+    },
+    "dependencies": {
+        "@playcanvas/supersplat-viewer": "^1.44.0",
+        "playcanvas": "^2.24.3",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
+    },
+    "devDependencies": {
+        "@playcanvas/splat-transform": "^3.13.1",
+        "@types/react": "^19.3.3",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.3.1",
+        "typescript": "^5.9.3",
+        "vite": "^8.4.1",
+        "vitest": "^5.1.2"
+    }
+}

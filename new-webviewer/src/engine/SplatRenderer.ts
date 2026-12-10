@@ -1,0 +1,282 @@
+/**
+ * Thin adapter over the official @playcanvas/supersplat-viewer. The package does all
+ * Gaussian loading, sorting, SH evaluation and WebGPU/WebGL selection. This class only
+ * (1) creates / destroys one viewer per scene and (2) drives its camera from our own
+ * CameraController, after the viewer's internal update so ours is what gets rendered.
+ */
+import { createViewer, type QualityLevel, type ViewerHandle } from '@playcanvas/supersplat-viewer/viewer';
+import { defaultSettings } from '@playcanvas/supersplat-viewer/settings';
+import '@playcanvas/supersplat-viewer/viewer.css';
+import type { Entity, Quat } from 'playcanvas';
+import { forwardOf, type CameraController } from '../camera/CameraController';
+import type { Vec3Tuple } from '../utils/math';
+import { applyRoomCrop, type RoomCrop } from './roomCrop';
+
+export type RendererPreference = 'webgpu' | 'webgl';
+
+export interface RendererStats {
+  backend: string;
+  /** Rendered frames in the last second. 0 while idle: rendering is on demand. */
+  fps: number;
+  /** Average milliseconds between rendered frames while continuously rendering. */
+  frameMs: number | null;
+  width: number;
+  height: number;
+}
+
+export interface SplatRendererOptions {
+  container: HTMLElement;
+  file: File;
+  /** Filename handed to the engine; its extension selects the parser. */
+  contentName: string;
+  renderer: RendererPreference;
+  antiAlias?: boolean;
+  camera: CameraController;
+  onProgress(percent: number): void;
+  onLoaded(): void;
+  onError(message: string): void;
+}
+
+export interface Bounds {
+  min: Vec3Tuple;
+  max: Vec3Tuple;
+}
+
+export class SplatRenderer {
+  private handle: ViewerHandle | null = null;
+  private host = document.createElement('div');
+  private url: string;
+  private destroyed = false;
+  private rotation: Quat | null = null;
+  private crop: RoomCrop | null = null;
+  private cropDirty = false;
+  private appliedRotation: Entity | null = null;
+  /** Scene extent for clipping planes. */
+  private clipRadius = 100;
+  private clipCenter: Vec3Tuple = [0, 0, 0];
+  private sceneScale = 1;
+  private frames: number[] = [];
+
+  private constructor(private options: SplatRendererOptions) {
+    this.host.className = 'engine-host';
+    options.container.appendChild(this.host);
+    // a File is only referenced, never copied or uploaded
+    this.url = URL.createObjectURL(options.file);
+  }
+
+  static async create(options: SplatRendererOptions, signal: AbortSignal): Promise<SplatRenderer> {
+    const self = new SplatRenderer(options);
+    try {
+      await self.start();
+    } catch (err) {
+      self.destroy();
+      throw err;
+    }
+    if (signal.aborted) {
+      self.destroy();
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    return self;
+  }
+
+  private async start() {
+    const settings = defaultSettings();
+    settings.background.color = [0.043, 0.051, 0.063];
+
+    const handle = await createViewer({
+      container: this.host,
+      settings,
+      contentUrl: this.url,
+      contentFilename: this.options.contentName,
+      renderer: this.options.renderer,
+      aa: this.options.antiAlias,
+      ui: false,
+      noanim: true,
+      nofx: true,
+      zstdDecoderUrl: new URL(`${import.meta.env.BASE_URL}vendor/zstd-decoder.wasm`, location.href).href,
+    });
+    this.handle = handle;
+    const { app, state, events } = handle;
+
+    // keyboard and gamepad belong to us
+    state.inputEnabled = false;
+
+    events.on('progress:changed', (p: number) => this.options.onProgress(p));
+    const loaded = () => this.options.onLoaded();
+    if (state.loaded) loaded();
+    else events.once('loaded:changed', loaded);
+
+    // the viewer only logs load failures, so listen to the asset registry
+    app.assets.on('error', (err: unknown) => {
+      if (!this.destroyed) this.options.onError(String(err instanceof Error ? err.message : err));
+    });
+
+    // registered after the viewer's own handler, so our pose wins
+    app.on('update', (dt: number) => this.update(dt));
+    app.on('frameend', () => this.frames.push(performance.now()));
+  }
+
+  private get splatEntity(): Entity | null {
+    return (this.handle?.app.root.findByName('gsplat') as Entity | null) ?? null;
+  }
+
+  private update(dt: number) {
+    const handle = this.handle;
+    if (!handle || this.destroyed || handle.app.xr?.active) return;
+
+    const splat = this.splatEntity;
+    if (splat && this.rotation && splat !== this.appliedRotation) {
+      splat.setLocalRotation(this.rotation);
+      this.appliedRotation = splat;
+      handle.app.renderNextFrame = true;
+    }
+    if (splat?.gsplat && this.cropDirty) {
+      applyRoomCrop(splat, this.crop);
+      this.cropDirty = false;
+      handle.app.renderNextFrame = true;
+    }
+
+    const camera = handle.app.root.findByName('camera') as Entity | null;
+    if (!camera?.camera) return;
+    this.options.camera.update(dt);
+    const pose = this.options.camera.getPose();
+    camera.setPosition(...pose.position);
+    camera.setEulerAngles(pose.pitch, pose.yaw, 0);
+    const device = handle.app.graphicsDevice;
+    camera.camera.horizontalFov = device.width > device.height;
+    camera.camera.fov = pose.fov;
+
+    const f = forwardOf(pose.yaw, pose.pitch);
+    const depth = f.reduce((sum, v, i) => sum + v * (this.clipCenter[i] - pose.position[i]), 0);
+    camera.camera.nearClip = Math.min(Math.max(this.sceneScale * 0.004, 0.002), 0.2);
+    camera.camera.farClip = Math.max(depth + this.clipRadius, this.sceneScale * 4);
+  }
+
+  setOrientation(rotation: Quat) {
+    this.rotation = rotation;
+    this.appliedRotation = null;
+    if (this.handle) this.handle.app.renderNextFrame = true;
+  }
+
+  /** Hide splats outside the room (null shows everything). */
+  setRoomCrop(crop: RoomCrop | null) {
+    if (!crop && !this.crop) return;
+    this.crop = crop;
+    this.cropDirty = true;
+    if (this.handle) this.handle.app.renderNextFrame = true;
+  }
+
+  setSceneScale(scale: number) {
+    this.sceneScale = scale;
+  }
+
+  /** Bounds of all splats (floaters included), in world space. */
+  getWorldBounds(): Bounds | null {
+    const splat = this.splatEntity;
+    const aabb = (splat?.gsplat?.resource as { aabb?: { center: any; halfExtents: any } } | undefined)?.aabb;
+    if (!splat || !aabb) return null;
+    const min: Vec3Tuple = [Infinity, Infinity, Infinity];
+    const max: Vec3Tuple = [-Infinity, -Infinity, -Infinity];
+    const q = this.rotation ?? splat.getRotation();
+    for (let corner = 0; corner < 8; corner++) {
+      const p = aabb.center.clone();
+      p.x += aabb.halfExtents.x * (corner & 1 ? 1 : -1);
+      p.y += aabb.halfExtents.y * (corner & 2 ? 1 : -1);
+      p.z += aabb.halfExtents.z * (corner & 4 ? 1 : -1);
+      q.transformVector(p, p);
+      [p.x, p.y, p.z].forEach((v, i) => {
+        min[i] = Math.min(min[i], v);
+        max[i] = Math.max(max[i], v);
+      });
+    }
+    this.clipCenter = min.map((v, i) => (v + max[i]) / 2) as Vec3Tuple;
+    this.clipRadius = Math.hypot(...max.map((v, i) => (v - min[i]) / 2));
+    return { min, max };
+  }
+
+  /**
+   * Position sample (file space) for formats we cannot pre-read (SOG, SPZ), taken from the
+   * data the engine keeps on the loaded resource. Returns null if unavailable.
+   */
+  sampleCenters(maxSamples = 200_000): Float32Array | null {
+    const data = (this.splatEntity?.gsplat?.resource as { gsplatData?: any } | undefined)?.gsplatData;
+    if (!data?.numSplats) return null;
+    const n: number = data.numSplats;
+    const step = Math.max(1, Math.floor(n / maxSamples));
+    const out: number[] = [];
+    try {
+      if (data.positions && data.fractionalBits !== undefined) {
+        // SPZ: 24-bit fixed point
+        const bytes: Uint8Array = data.positions;
+        const scale = 1 / (1 << data.fractionalBits);
+        for (let i = 0; i < n; i += step) {
+          if (data.alphas && data.alphas[i] < 77) continue;
+          for (let k = 0; k < 3; k++) {
+            const o = (i * 3 + k) * 3;
+            out.push((((bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16)) << 8) >> 8) * scale);
+          }
+        }
+      } else if (data.meta?.means && data.means_l?._levels?.[0]) {
+        // SOG: 16-bit log-encoded positions split over two images
+        const read = (image: ImageBitmap) => {
+          const canvas = new OffscreenCanvas(image.width, image.height);
+          const context = canvas.getContext('2d', { willReadFrequently: true })!;
+          context.drawImage(image, 0, 0);
+          return context.getImageData(0, 0, image.width, image.height).data;
+        };
+        const low = read(data.means_l._levels[0]);
+        const high = read(data.means_u._levels[0]);
+        const { mins, maxs } = data.meta.means;
+        for (let i = 0; i < n; i += step) {
+          for (let k = 0; k < 3; k++) {
+            const t = ((high[i * 4 + k] << 8) + low[i * 4 + k]) / 65535;
+            const v = mins[k] + (maxs[k] - mins[k]) * t;
+            out.push(Math.sign(v) * (Math.exp(Math.abs(v)) - 1));
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Could not sample splat positions:', err);
+      return null;
+    }
+    return out.length ? new Float32Array(out) : null;
+  }
+
+  getStats(): RendererStats | null {
+    if (!this.handle || this.destroyed) return null;
+    const now = performance.now();
+    this.frames = this.frames.filter((t) => now - t < 1000);
+    const gaps = this.frames.slice(1).map((t, i) => t - this.frames[i]).filter((g) => g < 250);
+    const device = this.handle.app.graphicsDevice;
+    return {
+      backend: device.deviceType,
+      fps: this.frames.length,
+      frameMs: gaps.length > 5 ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null,
+      width: device.width,
+      height: device.height,
+    };
+  }
+
+  get quality(): QualityLevel | null {
+    return this.handle?.state.quality ?? null;
+  }
+
+  setQuality(level: QualityLevel) {
+    if (!this.handle) return;
+    this.handle.state.quality = level;
+    this.handle.app.renderNextFrame = true;
+  }
+
+  requestFullscreen() {
+    return this.handle?.requestFullscreen();
+  }
+
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.handle?.destroy();
+    this.handle = null;
+    this.host.remove();
+    URL.revokeObjectURL(this.url);
+  }
+}
