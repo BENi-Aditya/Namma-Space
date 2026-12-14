@@ -60,6 +60,16 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   const [fullscreen, setFullscreen] = useState(false);
   const [planView, setPlanView] = useState<'draw' | 'pois' | null>(null);
   const editingPlan = planView !== null;
+  // Automate needs the Python server: here when it is this server, else the one in backend.json
+  const [automateAt, setAutomateAt] = useState<string | null>(null);
+  useEffect(() => {
+    if (viewOnly) return;
+    if (library?.saveToken) return setAutomateAt('');
+    void fetch('backend.json', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((b: { url?: string }) => setAutomateAt(b.url?.startsWith('https://') ? `${b.url.replace(/\/$/, '')}/` : null))
+      .catch(() => {});
+  }, [viewOnly, library?.saveToken]);
   const { draft } = usePois(session);
 
   // after "Add POI" or "Move", keys and clicks go to the scene straight away
@@ -76,6 +86,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   useEffect(() => {
     if (!initialFile) return;
     session.saveToken = viewOnly ? null : (library?.saveToken ?? null);
+    session.localEdits = !viewOnly && !session.saveToken;
     void session.load(initialFile, initialViewConfig, library?.scene);
     // the scene object arrives together with its file
   }, [session, initialFile, initialViewConfig]);
@@ -242,8 +253,8 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
       {ready && !editingPlan && <PoiCard session={session} onEdit={() => setPanel('pois')} />}
       {ready && !editingPlan && <FloorMap session={session} />}
       {ready && !editingPlan && <NavigationBanner session={session} />}
-      {ready && !viewOnly && library?.scene && !editingPlan && (
-        <a className="ns-automate" href={`editor.html?model=${encodeURIComponent(library.scene.model.id)}`}>
+      {ready && !viewOnly && library?.scene && !editingPlan && automateAt !== null && (
+        <a className="ns-automate" href={`${automateAt}editor.html?model=${encodeURIComponent(library.scene.model.id)}`} title={automateAt ? 'Runs on the team\u2019s computer: needs the passcode' : undefined}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
             <path d="M11 2l2.2 6.3L20 10.5l-6.8 2.2L11 19l-2.2-6.3L2 10.5l6.8-2.2zM19 15l1 2.8 3 1.2-3 1.2-1 2.8-1-2.8-3-1.2 3-1.2z" />
           </svg>

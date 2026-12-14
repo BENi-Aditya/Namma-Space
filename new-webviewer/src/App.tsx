@@ -86,8 +86,9 @@ export default function App() {
       initialFile={loaded?.file}
       renderer={renderer}
       fetching={fetching}
-      // exploring is view only; the Model Editor (?edit, local server only) has every tool
-      viewOnly={!!manifest && !(params.has('edit') && !!saveToken)}
+      // exploring is view only; the Model Editor (?edit) has every tool. Without the local
+      // server its changes stay in the visitor's own browser
+      viewOnly={!!manifest && !params.has('edit')}
       allowUpload={!manifest || params.has('edit')}
       library={
         manifest

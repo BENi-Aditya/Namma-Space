@@ -266,3 +266,5 @@
 
 .ns-view .ns-brand select.ns-places { max-width: min(220px, 42vw); margin: -3px -8px -3px 0; padding: 6px 12px; font-size: 13px; font-weight: 600; color: #1a1006; background: linear-gradient(145deg, #ffc286, #ff9b4a); border: 0; border-radius: 999px; cursor: pointer; }
 .ns-view .ns-brand select.ns-places option { color: #eef0f3; background: #171a21; font-weight: 400; }
+
+@media (max-width: 600px) { .ns-automate { top: auto; bottom: 124px; } }

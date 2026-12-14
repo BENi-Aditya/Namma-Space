@@ -186,6 +186,8 @@ export class ViewerSession {
   private libraryStart: CameraPose | null = null;
   /** Token of the local studio server; views can be saved to models.json with it. */
   saveToken: string | null = null;
+  /** Editing without a server: changes are kept in this browser only. */
+  localEdits = false;
   private abort: AbortController | null = null;
   private stage: HTMLElement | null = null;
   private detachInput: (() => void) | null = null;
@@ -472,6 +474,16 @@ export class ViewerSession {
     const frame = orientationQuat(this.snapshot.orientation!);
     // until something is saved, the locations that came with the scan are the list
     const records = scene.saved ?? scene.pois.map((p) => toRecord({ ...p, category: 'Other' }, frame));
+    if (this.localEdits) {
+      const key = `namma.pois:${scene.model.id}`;
+      let mine: PoiRecord[] | null = null;
+      try {
+        mine = (JSON.parse(localStorage.getItem(key) ?? 'null') as { pois?: PoiRecord[] } | null)?.pois ?? null;
+      } catch {
+        // unreadable: fall back to what is published
+      }
+      return this.pois.open(mine ?? records, browserStore(key), frame, null);
+    }
     const store = this.saveToken && !scene.savedError ? serverStore(scene.model.id, this.saveToken) : null;
     this.pois.open(records, store, frame, scene.savedError ?? null);
   }
