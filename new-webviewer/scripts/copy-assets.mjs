@@ -1,14 +1,12 @@
-// The viewer fetches its ZSTD decoder (needed for SPZ v4) at runtime; serve it from public/.
-import { copyFileSync, mkdirSync } from 'node:fs';
+// Before a build: drop the previous bundle and copy the runtime files the viewer fetches.
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 
-mkdirSync('public/vendor', { recursive: true });
-copyFileSync(
-  'node_modules/@playcanvas/supersplat-viewer/dist/zstd-decoder.wasm',
-  'public/vendor/zstd-decoder.wasm',
-);
-copyFileSync('node_modules/@playcanvas/supersplat-viewer/LICENSE', 'public/vendor/LICENSE-supersplat-viewer.txt');
-copyFileSync('node_modules/playcanvas/LICENSE', 'public/vendor/LICENSE-playcanvas.txt');
-copyFileSync(
-  'node_modules/@playcanvas/supersplat-viewer/THIRD_PARTY_NOTICES.md',
-  'public/vendor/THIRD_PARTY_NOTICES.md',
-);
+const app = '../apps/viewer';
+rmSync(`${app}/viewer-assets`, { recursive: true, force: true });
+mkdirSync(`${app}/vendor`, { recursive: true });
+const viewer = 'node_modules/@playcanvas/supersplat-viewer';
+copyFileSync(`${viewer}/dist/zstd-decoder.wasm`, `${app}/vendor/zstd-decoder.wasm`);
+copyFileSync(`${viewer}/LICENSE`, `${app}/vendor/LICENSE-supersplat-viewer.txt`);
+copyFileSync('node_modules/playcanvas/LICENSE', `${app}/vendor/LICENSE-playcanvas.txt`);
+copyFileSync(`${viewer}/THIRD_PARTY_NOTICES.md`, `${app}/vendor/THIRD_PARTY_NOTICES.md`);
+copyFileSync('node_modules/react/LICENSE', `${app}/vendor/LICENSE-react.txt`);

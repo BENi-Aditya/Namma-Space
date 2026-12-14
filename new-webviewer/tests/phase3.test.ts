@@ -30,12 +30,11 @@ describe.each(sources)('navigation over %s', (_name, mesh) => {
 
   const setup = (x: number, z: number) => {
     const camera = new CameraController();
-    const paths: (Vec3Tuple[] | null)[] = [];
-    const navigation = new NavigationController(camera, { onPath: (p) => paths.push(p), onMarker: () => {} });
+    const navigation = new NavigationController(camera);
     navigation.setWorld(world);
     camera.jumpTo({ position: [x, 1.6, z], yaw: 0, pitch: 0, fov: 80 });
     camera.setConstraint(new WalkConstraint(world), true);
-    return { camera, navigation, paths };
+    return { camera, navigation };
   };
   const walk = (camera: CameraController, navigation: NavigationController, hz: number) => {
     const trail: Vec3Tuple[] = [];

@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
 import { ViewerSession } from '../engine/ViewerSession';
+import type { LibraryPoi, LibraryScene } from '../library/loadModel';
+import type { ModelEntry } from '../library/manifest';
 import type { SceneViewConfig } from '../engine/savedView';
 import type { RendererPreference } from '../engine/SplatRenderer';
 import { ACCEPTED_EXTENSIONS } from '../scene/SceneLoader';
 import { CleanupPanel } from './CleanupPanel';
+import { FloorMap, NavigationBanner } from './FloorMap';
 import { InfoPanel } from './InfoPanel';
 import { PlanEditor } from './PlanEditor';
+import { PoiCard, PoiPanel, usePois } from './PoiPanel';
 import { PoiSearch } from './PoiSearch';
 import { SpatialPanel } from './SpatialPanel';
 import { LoadingScreen } from './LoadingScreen';
@@ -23,14 +27,28 @@ export interface ViewerProps {
   initialGeometry?: File | null;
   /** Locations file to load with the scene. */
   initialPois?: File | null;
+  /** Present when the file is a model from the library. */
+  library?: {
+    scene: LibraryScene | null;
+    models: ModelEntry[];
+    locations: LibraryPoi[];
+    saveToken: string | null;
+    /** Location to show once loaded. */
+    initialPoi: string | null;
+    onOpenModel(id: string, poiId?: string): void;
+  };
+  /** Download state of the model before it reaches the viewer. */
+  fetching?: { label: string; progress: number; error: string | null } | null;
   /** Allow users to open their own files. */
   allowUpload?: boolean;
+  /** Only the space, its locations and the floor plan: no editing tools. */
+  viewOnly?: boolean;
 }
 
-export type Panel = 'info' | 'settings' | 'spatial' | 'cleanup' | null;
+export type Panel = 'info' | 'settings' | 'spatial' | 'cleanup' | 'pois' | null;
 
 /** The embeddable Namma Space viewer. Fills its parent element. */
-export function Viewer({ initialFile, initialViewConfig, initialGeometry, initialPois, renderer, allowUpload = true }: ViewerProps) {
+export function Viewer({ initialFile, initialViewConfig, initialGeometry, initialPois, library, fetching, renderer, allowUpload = true, viewOnly = false }: ViewerProps) {
   const [session] = useState(() => new ViewerSession(renderer));
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -40,7 +58,14 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   const [panel, setPanel] = useState<Panel>(null);
   const [dragDepth, setDragDepth] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
-  const [editingPlan, setEditingPlan] = useState(false);
+  const [planView, setPlanView] = useState<'draw' | 'pois' | null>(null);
+  const editingPlan = planView !== null;
+  const { draft } = usePois(session);
+
+  // after "Add POI" or "Move", keys and clicks go to the scene straight away
+  useEffect(() => {
+    if (draft?.picking && !draft.placed) surfaceRef.current?.focus();
+  }, [draft?.picking, draft?.placed]);
 
   useEffect(() => {
     // development-only handle for debugging and browser tests
@@ -49,8 +74,17 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   }, [session]);
 
   useEffect(() => {
-    if (initialFile) void session.load(initialFile, initialViewConfig);
+    if (!initialFile) return;
+    session.saveToken = viewOnly ? null : (library?.saveToken ?? null);
+    void session.load(initialFile, initialViewConfig, library?.scene);
+    // the scene object arrives together with its file
   }, [session, initialFile, initialViewConfig]);
+
+  const initialPoi = library?.initialPoi;
+  const sceneReady = snapshot.status === 'ready';
+  useEffect(() => {
+    if (initialPoi && sceneReady) session.chooseDestination(initialPoi);
+  }, [session, initialPoi, sceneReady]);
 
   const sceneName = snapshot.info?.name;
   useEffect(() => {
@@ -86,7 +120,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   return (
     <div
       ref={rootRef}
-      className="ns-viewer"
+      className={viewOnly ? 'ns-viewer ns-view' : 'ns-viewer'}
       onDragEnter={(e) => {
         if (!hasFiles(e)) return;
         e.preventDefault();
@@ -107,7 +141,13 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
         else if (key === 'f') toggleFullscreen();
         else if (key === 'o') session.setMode(snapshot.mode === 'orbit' ? 'look' : 'orbit');
         else if (key === 'i') setPanel((p) => (p === 'info' ? null : 'info'));
-        else if (key === 'escape') setPanel(null);
+        else if (key === 'escape') {
+          if (draft) session.pois.cancel();
+          else {
+            session.pois.select(null);
+            setPanel(null);
+          }
+        }
       }}
     >
       <div ref={stageRef} className="ns-stage" />
@@ -132,10 +172,56 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
 
       <header className="ns-brand">
         <strong>NAMMA SPACE</strong>
-        {snapshot.info && <span title={snapshot.info.name}>{snapshot.info.name}</span>}
+        {library && viewOnly ? (
+          <>
+            <a href="index.html" aria-label="Back to all models">← Models</a>
+            <span className="ns-title">{library.scene?.model.name}</span>
+            {ready && snapshot.pois.length > 0 && (
+              <select
+                className="ns-places"
+                aria-label="Locations"
+                value=""
+                onChange={(e) => {
+                  session.chooseDestination(e.target.value);
+                  surfaceRef.current?.focus();
+                }}
+              >
+                <option value="" disabled>
+                  Locations ({snapshot.pois.length})
+                </option>
+                {[...snapshot.pois]
+                  .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </>
+        ) : library ? (
+          <>
+            <a href="index.html">Models</a>
+            <select aria-label="Model" value={library.scene?.model.id ?? ''} onChange={(e) => library.onOpenModel(e.target.value)}>
+              {library.models.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </>
+        ) : (
+          snapshot.info && <span title={snapshot.info.name}>{snapshot.info.name}</span>
+        )}
       </header>
+      {fetching && !fetching.error && snapshot.status !== 'loading' && <LoadingScreen stage={fetching.label} progress={fetching.progress} />}
+      {fetching?.error && (
+        <div className="ns-error" role="alert">
+          <h2>Couldn’t open that model</h2>
+          <p>{fetching.error}</p>
+          <div><a href="index.html">Back to the library</a></div>
+        </div>
+      )}
 
-      {snapshot.status === 'empty' && <SceneUploader allowUpload={allowUpload} onOpen={openPicker} />}
+      {snapshot.status === 'empty' && !fetching && <SceneUploader allowUpload={allowUpload} onOpen={openPicker} />}
       {snapshot.status === 'loading' && <LoadingScreen stage={snapshot.stage} progress={snapshot.progress} />}
 
       {snapshot.error && (
@@ -151,10 +237,36 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
 
       {ready && hasScene && panel === 'info' && <InfoPanel session={session} info={snapshot.info!} />}
       {ready && panel === 'settings' && <SettingsPanel session={session} snapshot={snapshot} />}
-      {ready && panel === 'spatial' && <SpatialPanel session={session} snapshot={snapshot} onEditPlan={() => setEditingPlan(true)} />}
+      {ready && panel === 'spatial' && <SpatialPanel session={session} snapshot={snapshot} onEditPlan={() => setPlanView('draw')} />}
+      {ready && panel === 'pois' && <PoiPanel session={session} onPlan={() => setPlanView('pois')} />}
+      {ready && !editingPlan && <PoiCard session={session} onEdit={() => setPanel('pois')} />}
+      {ready && !editingPlan && <FloorMap session={session} />}
+      {ready && !editingPlan && <NavigationBanner session={session} />}
+      {ready && !viewOnly && library?.scene && !editingPlan && (
+        <a className="ns-automate" href={`editor.html?model=${encodeURIComponent(library.scene.model.id)}`}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M11 2l2.2 6.3L20 10.5l-6.8 2.2L11 19l-2.2-6.3L2 10.5l6.8-2.2zM19 15l1 2.8 3 1.2-3 1.2-1 2.8-1-2.8-3-1.2 3-1.2z" />
+          </svg>
+          Automate
+        </a>
+      )}
       {hasScene && panel === 'cleanup' && <CleanupPanel session={session} snapshot={snapshot} />}
-      {ready && snapshot.pois.length > 0 && !panel && <PoiSearch pois={snapshot.pois} onSelect={(id) => session.goToPoi(id)} />}
-      {ready && editingPlan && <PlanEditor session={session} onClose={() => setEditingPlan(false)} />}
+      {ready && !viewOnly && !panel && (snapshot.pois.length > 0 || !!library?.locations.length) && (
+        <PoiSearch
+          pois={[
+            ...snapshot.pois,
+            ...(library?.locations ?? [])
+              .filter((l) => l.modelId !== snapshot.library?.id)
+              .map((l) => ({ id: `${l.modelId}/${l.poiId}`, name: l.name, category: l.modelName, level: 0, position: [0, 0, 0] as [number, number, number] })),
+          ]}
+          onSelect={(id) => {
+            const [modelId, poiId] = id.split('/');
+            if (poiId && library) library.onOpenModel(modelId, poiId);
+            else session.chooseDestination(id);
+          }}
+        />
+      )}
+      {ready && planView && <PlanEditor session={session} view={planView} onClose={() => setPlanView(null)} />}
       {snapshot.cut > 0 && <div key={snapshot.cut} className="ns-fade" />}
       {snapshot.notice && (
         <div className="ns-notice" role="status">
@@ -165,6 +277,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
 
       <ViewerToolbar
         ready={ready}
+        viewOnly={viewOnly}
         mode={snapshot.mode}
         panel={panel}
         fullscreen={fullscreen}
@@ -175,9 +288,9 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
         onFullscreen={toggleFullscreen}
       />
 
-      {ready && (
+      {ready && !viewOnly && (
         <p className="ns-hint">
-          {snapshot.mode === 'look' ? (snapshot.walking ? 'Click the floor to walk · Drag to look · Scroll to move' : 'Drag to look · Scroll to move · Right-drag to slide') : 'Drag to orbit · Scroll to zoom · Right-drag to pan'}
+          {draft?.picking ? 'Click a surface to place the location · Drag to look · W A S D to move · Esc to cancel' : snapshot.mode === 'look' ? (snapshot.walking ? 'Click the floor or a circle to walk · W A S D to move · Drag to look' : 'Drag to look · Scroll to move · Right-drag to slide') : 'Drag to orbit · Scroll to zoom · Right-drag to pan'}
         </p>
       )}
 

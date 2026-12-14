@@ -74,6 +74,20 @@ export class CollisionWorld {
     return found;
   }
 
+  /** `overlaps` for a vertical stack of spheres, with one tree query for all of them. */
+  columnBlocked(x: number, z: number, low: number, high: number, count: number, radius: number): boolean {
+    let found = false;
+    this.bvh.queryBox([x - radius, low - radius, z - radius], [x + radius, high + radius, z + radius], (t) => {
+      if (found || this.categoryOf(t) === FLOOR) return;
+      for (let i = 0; i <= count && !found; i++) {
+        const y = low + ((high - low) * i) / count;
+        const q = this.bvh.closestPoint(t, [x, y, z]);
+        if (Math.hypot(x - q[0], y - q[1], z - q[2]) < radius - 1e-6) found = true;
+      }
+    });
+    return found;
+  }
+
   /**
    * Move spheres (at `offsets` from the eye) from `from` towards `to`, sliding along
    * surfaces. In planar mode pushes are horizontal only and floor triangles are ignored.
@@ -128,18 +142,26 @@ export class CollisionWorld {
 
 /** Walking: stable eye height over walkable floor, body blocked by walls and obstacles. */
 export class WalkConstraint implements CameraConstraint {
+  private stack: { key: string; offsets: number[] } | null = null;
+  /** The last position returned: standing still there needs no checks. */
+  private rest = '';
+
   constructor(readonly world: CollisionWorld) {}
 
   /** Sphere centres relative to the eye: head, and the body down to just above a step. */
   private offsets(): number[] {
     const { eyeHeight, stepHeight, radius } = this.world;
+    const key = `${eyeHeight}|${stepHeight}|${radius}`;
+    if (this.stack?.key === key) return this.stack.offsets;
     const low = Math.min(0, -(eyeHeight - stepHeight - radius));
     const count = Math.max(1, Math.ceil(-low / (radius * 1.5)));
-    return Array.from({ length: count + 1 }, (_, i) => (low * i) / count);
+    this.stack = { key, offsets: Array.from({ length: count + 1 }, (_, i) => (low * i) / count) };
+    return this.stack.offsets;
   }
 
   constrainMove(from: Vec3Tuple, to: Vec3Tuple): Vec3Tuple {
     const world = this.world;
+    if (to[0] === from[0] && to[2] === from[2] && this.rest === `${from}`) return [...from];
     const offsets = this.offsets();
     const goal: Vec3Tuple = [to[0], from[1], to[2]];
     const length = Math.hypot(goal[0] - from[0], goal[2] - from[2]);
@@ -158,6 +180,7 @@ export class WalkConstraint implements CameraConstraint {
       if (Math.abs(ground - feet) > world.stepHeight + 1e-6) break;
       current = [next[0], ground + world.eyeHeight, next[2]];
     }
+    this.rest = `${current}`;
     return current;
   }
 }
@@ -179,9 +202,6 @@ export function standingPosition(world: CollisionWorld, x: number, z: number, le
   const low = floor + world.stepHeight + r;
   const high = floor + world.eyeHeight;
   const count = Math.max(1, Math.ceil((high - low) / (r * 1.2)));
-  for (let i = 0; i <= count; i++) {
-    const y = low + (Math.max(high - low, 0) * i) / count;
-    if (world.overlaps([x, y, z], r)) return null;
-  }
+  if (world.columnBlocked(x, z, low, Math.max(high, low), count, r)) return null;
   return [x, high, z];
 }

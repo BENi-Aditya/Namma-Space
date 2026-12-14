@@ -22,6 +22,8 @@ def main():
         errors.append('Manifest duplicate IDs or invalid default')
     count = 0
     for model in data['models']:
+        if model.get('hosted') == 'backend' and not (app / model.get('splat', '')).is_file():
+            continue  # uploaded through the backend: the file is only there
         for key in ['splat', 'pointcloud', 'stl', 'ply_mesh', 'obj']:
             asset = model.get(key)
             if asset:
@@ -30,19 +32,19 @@ def main():
                 if not asset.startswith('models/') or '..' in Path(asset).parts or not resolved_asset.is_file():
                     errors.append(f'Missing or unsafe asset: {asset}')
     html = (app / 'viewer.html').read_text(encoding='utf-8')
-    for filename in ['three.module.js', 'gaussian-splats-3d.module.js',
-                     'three-addons/controls/OrbitControls.js', 'three-addons/controls/TransformControls.js',
-                     'three-addons/loaders/PLYLoader.js', 'three-addons/loaders/STLLoader.js',
-                     'three-addons/exporters/STLExporter.js']:
-        if not (app / 'lib' / filename).is_file():
+    bundle = re.findall(r'(?:src|href)="\./(viewer-assets/[^"]+)"', html)
+    if not bundle:
+        errors.append('viewer.html references no built bundle: run npm run build in new-webviewer')
+    for filename in bundle + ['vendor/zstd-decoder.wasm']:
+        if not (app / filename).is_file():
             errors.append(f'Missing runtime: {filename}')
-    
+    for model in data['models']:
+        for key in ['boundaryConfig', 'poiConfig']:
+            if model.get(key) and not (app / model[key]).is_file():
+                errors.append(f'Missing {key}: {model[key]}')
+
     node_cmd = shutil.which('node')
     if node_cmd:
-        module = re.search(r'<script type="module">(.*?)</script>', html, re.S).group(1)
-        parsed = subprocess.run([node_cmd, '--input-type=module', '--check'], input=module, text=True, capture_output=True)
-        if parsed.returncode:
-            errors.append(parsed.stderr)
         for name in ['admin.js', 'gallery.js']:
             result = subprocess.run([node_cmd, '--check', str(app / name)], capture_output=True, text=True)
             if result.returncode:

@@ -129,5 +129,11 @@ output/
 # Small visual verification evidence
 !docs/audit/2026-10-24/viewer-fresh-checkout.png
 
+# Automation working runs (approved versions are kept)
+apps/viewer/spatial/*/runs/
+
 # Local manifest synchronization
 apps/viewer/models.lock
+
+# the model files are restored from deployment/assets; this folder is local
+apps/viewer/models

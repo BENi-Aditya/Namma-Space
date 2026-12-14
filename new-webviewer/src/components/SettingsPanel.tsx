@@ -48,6 +48,26 @@ export function SettingsPanel({ session, snapshot }: { session: ViewerSession; s
         </select>
       </label>
 
+      {snapshot.library && (
+        <>
+          <h2>Library model</h2>
+          <button disabled={!snapshot.library.canSave} onClick={() => void session.saveLibraryView()}>Save view to library</button>
+          {!snapshot.library.canSave && <small>Saving needs the local server (start-viewer or start-admin).</small>}
+          <h2>Crop</h2>
+          {(['x', 'y', 'z'] as const).map((axis) =>
+            (['Min', 'Max'] as const).map((end) => {
+              const key = `${axis}${end}` as const;
+              return (
+                <label key={key}>
+                  <span>{axis.toUpperCase()} {end.toLowerCase()}<b>{snapshot.crop[key]}%</b></span>
+                  <input type="range" min={0} max={100} value={snapshot.crop[key]} onChange={(e) => session.setCrop({ ...snapshot.crop, [key]: e.target.value })} />
+                </label>
+              );
+            }),
+          )}
+        </>
+      )}
+
       <h2>Start view</h2>
       <div className="ns-row">
         <button onClick={save}>Use current view</button>

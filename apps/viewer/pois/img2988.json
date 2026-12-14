@@ -1,0 +1,194 @@
+{
+ "version": 2,
+ "modelId": "img2988",
+ "frame": "model",
+ "pois": [
+  {
+   "id": "entrance",
+   "name": "Scaler Innovation Lab (Entrance)",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -0.02,
+    "y": 0.29999999999999993,
+    "z": -0.05000000000000002
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "robotics_lab_01",
+   "name": "Robotics Lab 01",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.08,
+    "y": 0.049999999999999996,
+    "z": -0.039999999999999994
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "drone_lab_02",
+   "name": "Drone Lab 02",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.18,
+    "y": 0.18,
+    "z": -0.03999999999999998
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "poi_27929207-d32f-4c05-8521-b6c089e63f9b",
+   "name": "Lab 5",
+   "category": "Other",
+   "description": "come here and do business",
+   "floorId": "ground flooe",
+   "info": "no",
+   "position": {
+    "x": -0.28621467253221805,
+    "y": 0.6152162099646226,
+    "z": -0.07551569149420623
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-14T19:08:12.475346300Z",
+   "updatedAt": "2026-12-14T19:08:12.475346300Z"
+  },
+  {
+   "id": "poi_f4ea6b6f-22c2-4334-b82b-321c56d86e04",
+   "name": "SSB Class Room",
+   "category": "Other",
+   "description": "Where we build the business",
+   "floorId": "Lab",
+   "info": "nothing",
+   "position": {
+    "x": 0.05340541397386238,
+    "y": 0.20242872830850084,
+    "z": 0.005959805280747965
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-14T19:16:39.870818900Z",
+   "updatedAt": "2026-12-14T19:16:39.870818900Z"
+  },
+  {
+   "id": "poi_5fff93a2-1e2c-41b5-84e1-9c2db367d9a7",
+   "name": "Meeting room 2",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.22068902404162064,
+    "y": -0.516976729070546,
+    "z": -0.021450255973988114
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-14T19:17:13.793676400Z",
+   "updatedAt": "2026-12-14T19:17:13.793676400Z"
+  },
+  {
+   "id": "poi_1280f723-aa9d-4446-8a69-7ffaec114a87",
+   "name": "Meeting room 1",
+   "category": "Other",
+   "description": "With TV and official meeting, students not allowed",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.23525712926072354,
+    "y": -0.5940634046997818,
+    "z": -0.009648269320557734
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-14T19:17:38.659775200Z",
+   "updatedAt": "2026-12-14T19:17:38.659775200Z"
+  },
+  {
+   "id": "poi_f2f3137d-6931-48b9-a63a-17b0f83bbf78",
+   "name": "SST lab entrance",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.24946676981443144,
+    "y": -0.7992367122941791,
+    "z": -0.013158858556884478
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-14T19:17:55.075363200Z",
+   "updatedAt": "2026-12-14T19:17:55.075363200Z"
+  },
+  {
+   "id": "poi_7e33d41f-5ab4-424e-ab7c-620c006763fa",
+   "name": "Xspecies AI Office",
+   "category": "Other",
+   "description": "Incubated at SIL",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -0.004567018960686266,
+    "y": -0.5131874269634288,
+    "z": -0.0214599502874884
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-14T19:18:17.269696200Z",
+   "updatedAt": "2026-12-14T19:18:17.269696200Z"
+  },
+  {
+   "id": "poi_51f3e194-fe69-44c4-872a-10d31e92ea4b",
+   "name": "Robotics, lab 2",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -0.13589443818459493,
+    "y": -0.05344782695757769,
+    "z": -0.03184731542575997
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-14T19:18:56.077843800Z",
+   "updatedAt": "2026-12-14T19:18:56.077843800Z"
+  },
+  {
+   "id": "poi_cda4151a-676e-48bd-9014-5b5963d0a663",
+   "name": "LAB 4",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -0.4004703300686473,
+    "y": 0.37309998207164363,
+    "z": -0.02044363968989152
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-14T19:19:16.511712900Z",
+   "updatedAt": "2026-12-14T19:19:16.511712900Z"
+  }
+ ]
+}

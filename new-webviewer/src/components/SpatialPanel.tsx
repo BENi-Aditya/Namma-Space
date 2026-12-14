@@ -18,9 +18,6 @@ export function download(blob: Blob, name: string) {
 
 export function SpatialPanel({ session, snapshot, onEditPlan }: Props) {
   const input = useRef<HTMLInputElement>(null);
-  const poiInput = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState('');
   const [coordinates, setCoordinates] = useState<'viewer' | 'file'>('viewer');
   const { geometry, agent } = snapshot;
 
@@ -83,45 +80,12 @@ export function SpatialPanel({ session, snapshot, onEditPlan }: Props) {
             <input type="checkbox" checked={snapshot.showWalkable} onChange={(e) => session.setDisplay({ showWalkable: e.target.checked })} />
             Show walkable surfaces
           </label>
-          <label className="ns-check">
-            <input type="checkbox" checked={snapshot.showPath} onChange={(e) => session.setDisplay({ showPath: e.target.checked })} />
-            Show navigation path
-          </label>
 
           <h2>Movement</h2>
           <label>
             <span>Walking speed<b>{snapshot.speed.toFixed(1)} m/s</b></span>
             <input type="range" min={0.5} max={4} step={0.1} value={snapshot.speed} onChange={(e) => session.setSpeed(Number(e.target.value))} />
           </label>
-
-          <h2>Locations ({snapshot.pois.length})</h2>
-          <input className="ns-text" placeholder="Name of this spot" value={name} onChange={(e) => setName(e.target.value)} />
-          <input className="ns-text" placeholder="Category (optional)" value={category} onChange={(e) => setCategory(e.target.value)} />
-          <div className="ns-row">
-            <button disabled={!snapshot.walking || !name.trim()} onClick={() => { session.addPoiHere(name, category); setName(''); }}>
-              Add here
-            </button>
-            <button onClick={() => poiInput.current?.click()}>Import</button>
-          </div>
-          {snapshot.pois.length > 0 && (
-            <div className="ns-row">
-              <button onClick={() => download(new Blob([JSON.stringify({ version: 1, pois: snapshot.pois }, null, 2)], { type: 'application/json' }), 'locations.pois.json')}>
-                Export
-              </button>
-              <button onClick={() => session.clearPois()}>Clear all</button>
-            </div>
-          )}
-          <input
-            ref={poiInput}
-            type="file"
-            accept=".json"
-            hidden
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void session.importPois(file);
-              e.target.value = '';
-            }}
-          />
 
           <h2>Body (metres)</h2>
           {([

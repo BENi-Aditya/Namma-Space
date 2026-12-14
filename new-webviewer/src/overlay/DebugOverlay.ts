@@ -1,5 +1,5 @@
 /**
- * 2D canvas drawn over the splats: collision wireframe, walkable surface, path, markers and
+ * 2D canvas drawn over the splats: collision wireframe, walkable surface, and
  * the cleanup preview. It shares only the camera pose with the renderer. No depth test.
  */
 import type { CameraPose } from '../camera/CameraController';
@@ -12,10 +12,7 @@ export interface OverlayContent {
   showCollision: boolean;
   /** Triangle soup of the walkable area. */
   walkable: Float32Array | null;
-  path: Vec3Tuple[] | null;
   removed: Float32Array | null;
-  marker: { position: Vec3Tuple; ok: boolean } | null;
-  pois: { position: Vec3Tuple; label: string }[];
 }
 
 const NEAR = 0.05;
@@ -25,7 +22,7 @@ export class DebugOverlay {
   private canvas = document.createElement('canvas');
   private frame = 0;
   private drawn = '';
-  content: OverlayContent = { mesh: null, showCollision: false, walkable: null, path: null, removed: null, marker: null, pois: [] };
+  content: OverlayContent = { mesh: null, showCollision: false, walkable: null, removed: null };
   private version = 0;
 
   constructor(container: HTMLElement, private pose: () => CameraPose) {
@@ -59,10 +56,15 @@ export class DebugOverlay {
     this.drawn = key;
 
     const ratio = Math.min(devicePixelRatio, 2);
-    canvas.width = width * ratio;
-    canvas.height = height * ratio;
+    const w = Math.round(width * ratio), h = Math.round(height * ratio);
+    // resizing reallocates the bitmap, so only do it when the size changes
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
     const g = canvas.getContext('2d')!;
-    g.scale(ratio, ratio);
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.clearRect(0, 0, width, height);
     const view = viewOf(pose, width, height);
 
     // clip a camera-space polygon against the near plane
@@ -131,38 +133,5 @@ export class DebugOverlay {
       }
     }
 
-    if (content.path && content.path.length > 1) {
-      g.strokeStyle = '#ff9f43';
-      g.lineWidth = 3;
-      for (let i = 0; i + 1 < content.path.length; i++) {
-        const seg = clip([view.toCamera(content.path[i]), view.toCamera(content.path[i + 1])], false);
-        if (seg.length < 2) continue;
-        g.beginPath();
-        trace(seg);
-        g.stroke();
-      }
-    }
-
-    const dot = (position: Vec3Tuple, color: string, label?: string) => {
-      const c = view.toCamera(position);
-      if (c[2] < NEAR) return;
-      const [x, y] = view.toScreen(c);
-      g.strokeStyle = color;
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.ellipse(x, y, 11, 6, 0, 0, Math.PI * 2);
-      g.stroke();
-      if (label) {
-        g.font = '12px system-ui';
-        g.textAlign = 'center';
-        g.fillStyle = '#fff';
-        g.shadowColor = '#000';
-        g.shadowBlur = 4;
-        g.fillText(label, x, y - 12);
-        g.shadowBlur = 0;
-      }
-    };
-    for (const poi of content.pois) dot(poi.position, '#ffffff', poi.label);
-    if (content.marker) dot(content.marker.position, content.marker.ok ? '#ff9f43' : '#ff2d55');
   }
 }

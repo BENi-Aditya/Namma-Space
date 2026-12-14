@@ -27,12 +27,18 @@ export class PathFollower {
     public speed: number,
     private acceleration: number,
     private lookahead: number,
+    initialSpeed = 0,
   ) {
+    this.velocity = Math.min(initialSpeed, speed);
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1];
       const b = points[i];
       this.lengths.push(this.lengths[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]));
     }
+  }
+
+  get currentSpeed() {
+    return this.velocity;
   }
 
   get length() {

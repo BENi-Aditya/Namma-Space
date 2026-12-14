@@ -42,7 +42,7 @@ class Heap {
 
 const canStep = (g: NavGrid, a: number, b: number) => isWalkable(g, b) && Math.abs(g.floor[b] - g.floor[a]) <= g.stepHeight;
 
-function astar(g: NavGrid, start: number, goal: number): number[] | null {
+function astar(g: NavGrid, start: number, goal: number, avoid?: (k: number) => boolean): number[] | null {
   const cost = new Float32Array(g.width * g.depth).fill(Infinity);
   const parent = new Int32Array(g.width * g.depth).fill(-1);
   const closed = new Uint8Array(g.width * g.depth);
@@ -78,7 +78,7 @@ function astar(g: NavGrid, start: number, goal: number): number[] | null {
         // a diagonal needs both side cells, so paths never clip a corner
         if (di && dj && (!canStep(g, k, j * g.width + a) || !canStep(g, k, b * g.width + i))) continue;
         // prefer keeping some distance from walls
-        const penalty = Math.max(0, 4 - g.clearance[n]) * 0.35;
+        const penalty = Math.max(0, 4 - g.clearance[n]) * 0.35 + (avoid?.(n) ? 3 : 0);
         const next = cost[k] + (di && dj ? Math.SQRT2 : 1) * (1 + penalty);
         if (next < cost[n]) {
           cost[n] = next;
@@ -92,7 +92,7 @@ function astar(g: NavGrid, start: number, goal: number): number[] | null {
 }
 
 /** Can the agent walk straight between two points, keeping at least `clearance` cells? */
-function straight(g: NavGrid, a: Vec3Tuple, b: Vec3Tuple, clearance: number): boolean {
+function straight(g: NavGrid, a: Vec3Tuple, b: Vec3Tuple, clearance: number, avoid?: (k: number) => boolean, allowed = 0): boolean {
   const length = Math.hypot(b[0] - a[0], b[2] - a[2]);
   const steps = Math.max(1, Math.ceil(length / (g.cell * 0.4)));
   let previous = cellAt(g, a[0], a[2]);
@@ -101,6 +101,7 @@ function straight(g: NavGrid, a: Vec3Tuple, b: Vec3Tuple, clearance: number): bo
     const k = cellAt(g, a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t);
     if (k === previous) continue;
     if (!isWalkable(g, k) || g.clearance[k] < clearance || !canStep(g, previous, k)) return false;
+    if (avoid?.(k) && --allowed < 0) return false;
     const di = (k % g.width) - (previous % g.width);
     const dj = Math.floor(k / g.width) - Math.floor(previous / g.width);
     if (di && dj && (!isWalkable(g, previous + di) || !isWalkable(g, previous + dj * g.width))) return false;
@@ -109,13 +110,16 @@ function straight(g: NavGrid, a: Vec3Tuple, b: Vec3Tuple, clearance: number): bo
   return true;
 }
 
+/** Is the straight line between two floor points walkable? */
+export const lineClear = (g: NavGrid, a: Vec3Tuple, b: Vec3Tuple) => straight(g, a, b, 0);
+
 /**
  * Shortest path between two walkable cells as floor points, or null when the destination
  * cannot be reached.
  */
-export function findPath(g: NavGrid, start: number, goal: number): Vec3Tuple[] | null {
+export function findPath(g: NavGrid, start: number, goal: number, avoid?: (k: number) => boolean): Vec3Tuple[] | null {
   if (!isWalkable(g, start) || !isWalkable(g, goal)) return null;
-  const cells = astar(g, start, goal);
+  const cells = astar(g, start, goal, avoid);
   if (!cells) return null;
   const points = cells.map((k) => cellCentre(g, k));
   const out = [points[0]];
@@ -125,8 +129,13 @@ export function findPath(g: NavGrid, start: number, goal: number): Vec3Tuple[] |
     for (let candidate = points.length - 1; candidate > anchor + 1; candidate--) {
       // a shortcut must not run closer to walls than the stretch it replaces
       let required = 4;
-      for (let i = anchor; i <= candidate; i++) required = Math.min(required, g.clearance[cells[i]]);
-      if (straight(g, points[anchor], points[candidate], required)) {
+      let through = 0;
+      for (let i = anchor; i <= candidate; i++) {
+        required = Math.min(required, g.clearance[cells[i]]);
+        if (avoid?.(cells[i])) through++;
+      }
+      // nor cross more furniture than that stretch did
+      if (straight(g, points[anchor], points[candidate], required, avoid, through)) {
         next = candidate;
         break;
       }

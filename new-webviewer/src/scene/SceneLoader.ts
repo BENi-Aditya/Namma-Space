@@ -1,5 +1,6 @@
 import type { WorkerReply } from './analyze.worker';
 import { SceneError } from './plyHeader';
+import { pointCloudToSplats } from './pointCloud';
 import type { PlyAnalysis } from './samplePly';
 
 export type SceneFormat = 'ply' | 'compressed.ply' | 'sog' | 'spz';
@@ -71,6 +72,9 @@ export async function prepareScene(
     await checkSignature(file, format);
     return { file, format, analysis: null };
   }
+  // coloured point clouds are shown as small round splats
+  const converted = await pointCloudToSplats(file);
+  if (converted) file = new File([converted], file.name);
   const analysis = await analyseInWorker(file, onProgress, signal);
   format = analysis.info.variant === 'compressed' ? 'compressed.ply' : 'ply';
   return { file, format, analysis };

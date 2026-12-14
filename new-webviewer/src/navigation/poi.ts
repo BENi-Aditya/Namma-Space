@@ -11,6 +11,16 @@ export interface Poi {
   category: string;
   /** Where a visitor should end up; defaults to `position`. `yaw` faces them on arrival. */
   destination?: { position: Vec3Tuple; yaw?: number };
+  description?: string;
+  /** Floor name or id, as typed by the administrator. */
+  floorId?: string;
+  info?: string;
+  /** Small data: image. */
+  thumbnail?: string | null;
+  /** Kept, but not shown to visitors. */
+  hidden?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PoiFile {

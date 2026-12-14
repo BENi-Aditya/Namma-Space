@@ -1,38 +1,29 @@
-import { createReadStream, statSync } from 'node:fs';
-import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig } from 'vite';
 
-/**
- * Dev-only: serve ONE local scene file, named by the NAMMA_TEST_SCENE environment
- * variable, at /__test-scene so large PLYs can be tested without copying them into
- * the project. Never part of a production build.
- */
-function testScene(): Plugin {
-  const path = process.env.NAMMA_TEST_SCENE;
-  return {
-    name: 'namma-test-scene',
-    apply: 'serve',
-    configureServer(server) {
-      if (!path) return;
-      server.middlewares.use('/__test-scene', (_req, res) => {
-        try {
-          res.setHeader('Content-Type', 'application/octet-stream');
-          res.setHeader('Content-Length', statSync(path).size);
-          res.setHeader('X-Scene-Name', encodeURIComponent(basename(path)));
-          createReadStream(path).pipe(res);
-        } catch {
-          res.statusCode = 404;
-          res.end('Test scene not found');
-        }
-      });
-    },
-  };
-}
+const app = fileURLToPath(new URL('../apps/viewer', import.meta.url));
+// `npm run dev` borrows the model library from the running Python server (start-viewer)
+const library = process.env.NAMMA_SERVER ?? 'http://127.0.0.1:8080';
+const proxy = { target: library, changeOrigin: true };
 
 export default defineConfig({
-  plugins: [react(), testScene()],
-  server: { host: '127.0.0.1', port: 5173 },
-  build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
+  plugins: [react()],
+  base: './',
+  publicDir: false,
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    proxy: { '/models.json': proxy, '/models/': proxy, '/boundaries/': proxy, '/pois/': proxy, '/spatial/': proxy, '/api/': proxy, '/vendor/': proxy },
+  },
+  // the built viewer is committed into the static app, so serving it needs only Python
+  build: {
+    target: 'es2022',
+    outDir: app,
+    emptyOutDir: false,
+    assetsDir: 'viewer-assets',
+    chunkSizeWarningLimit: 4000,
+    rollupOptions: { input: fileURLToPath(new URL('viewer.html', import.meta.url)) },
+  },
   worker: { format: 'es' },
 });

@@ -17,9 +17,19 @@ export interface RayHit {
 
 export class Bvh {
   private root: Node;
+  /** min xyz, max xyz per triangle, to skip exact tests in box queries. */
+  private boxes: Float32Array;
 
   constructor(readonly positions: Float32Array) {
     const count = positions.length / 9;
+    this.boxes = new Float32Array(count * 6);
+    for (let id = 0; id < count; id++) {
+      for (let k = 0; k < 3; k++) {
+        const a = positions[id * 9 + k], b = positions[id * 9 + 3 + k], c = positions[id * 9 + 6 + k];
+        this.boxes[id * 6 + k] = Math.min(a, b, c);
+        this.boxes[id * 6 + 3 + k] = Math.max(a, b, c);
+      }
+    }
     this.root = this.build(Array.from({ length: count }, (_, i) => i));
   }
 
@@ -49,8 +59,16 @@ export class Bvh {
     while (stack.length) {
       const n = stack.pop()!;
       if (n.min[0] > max[0] || n.max[0] < min[0] || n.min[1] > max[1] || n.max[1] < min[1] || n.min[2] > max[2] || n.max[2] < min[2]) continue;
-      if (n.triangles) n.triangles.forEach(visit);
-      else stack.push(n.left!, n.right!);
+      if (!n.triangles) {
+        stack.push(n.left!, n.right!);
+        continue;
+      }
+      const b = this.boxes;
+      for (const id of n.triangles) {
+        const i = id * 6;
+        if (b[i] > max[0] || b[i + 3] < min[0] || b[i + 1] > max[1] || b[i + 4] < min[1] || b[i + 2] > max[2] || b[i + 5] < min[2]) continue;
+        visit(id);
+      }
     }
   }
 

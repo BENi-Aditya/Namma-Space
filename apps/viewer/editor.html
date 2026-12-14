@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terra Space — Model Editor</title><link rel="stylesheet" href="studio.css">
+<style>
+main{max-width:1600px;padding:24px 2vw}.layout{grid-template-columns:380px minmax(0,1fr);align-items:start}
+.card{padding:14px 16px;margin-bottom:10px}.card h3{margin:0;font-size:14px;font-weight:600;flex:1}.card p{margin:6px 0;font-size:12px}
+.card .row{gap:6px}button.small,.button.small{padding:6px 10px;font-size:12px}
+button.on-accept{background:#14532d;border-color:#35d07f}button.on-reject{background:#4c1620;border-color:#ff5470}
+.warn{color:#ffc9a0}.card input[type=number]{width:74px;margin:0;padding:5px}
+#map{width:100%;height:68vh;background:#08080a;border:1px solid #303034;touch-action:none;display:block}
+.tools{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px}.tools label{display:flex;gap:5px;align-items:center}
+.tools input,.tools select{width:auto;margin:0;padding:5px}button.tool{padding:6px 10px;font-size:12px}button.tool[aria-pressed=true]{background:#f2f2f3;color:#101013}
+#stages{list-style:none;padding:0;margin:10px 0;font-size:12px;line-height:1.7}#stages li{display:flex;gap:8px}#stages b{width:14px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+</style></head><body>
+<header><a class="brand" href="./">TERRA SPACE</a><nav><a id="back" href="./">← Model Editor</a><a href="./">Models</a><a id="view" href="./">Open in viewer ↗</a></nav></header>
+<main>
+<div class="intro"><div><span class="eyebrow">Model editor / Spatial understanding</span><h1 id="title">Loading…</h1><p>Automate proposes a floor plan, walkable area, obstacles, rooms and routes from the scan. Nothing changes until you approve it.</p></div>
+<button class="primary" id="automate" disabled>Automate</button></div>
+<div id="message" role="status"></div>
+<div class="layout">
+  <aside>
+    <div class="card"><div class="row"><h3>Run</h3><span class="tag" id="state">No run yet</span></div>
+      <select id="runs" aria-label="Automation run" hidden></select><ul id="stages"></ul></div>
+    <div id="components"></div>
+    <div class="card" id="approve" hidden><div class="row"><button class="small" id="acceptAll">Accept all valid</button><button class="small primary" id="save">Save approved results</button></div><p id="approveNote"></p></div>
+    <div class="card"><h3>Active setup and history</h3><div id="history"></div></div>
+  </aside>
+  <section>
+    <div class="tools">
+      <button class="tool" data-tool="select" aria-pressed="true">Select / move</button><button class="tool" data-tool="add" aria-pressed="false">Paint walkable</button><button class="tool" data-tool="remove" aria-pressed="false">Erase walkable</button>
+      <label>Brush <select id="brush"><option value="1">20 cm</option><option value="2" selected>40 cm</option><option value="5">1 m</option></select></label>
+      <label><input type="checkbox" data-layer="floor" checked>Floor plan</label><label><input type="checkbox" data-layer="walkable" checked>Walkable</label>
+      <label><input type="checkbox" data-layer="obstacles" checked>Obstacles</label><label><input type="checkbox" data-layer="rooms" checked>Rooms / doors</label>
+      <label><input type="checkbox" data-layer="graph">Graph</label><label><input type="checkbox" data-layer="pois" checked>Your locations</label><label><input type="checkbox" data-layer="current">Current map</label>
+    </div>
+    <canvas id="map" aria-label="Review map"></canvas>
+    <p class="muted" id="hint">Click an obstacle to ignore or restore it. Scroll to zoom, right-drag to pan.</p>
+  </section>
+</div>
+</main><footer>TERRA SPACE / LOCAL-FIRST SPATIAL VIEWER</footer><script src="editor.js" defer></script></body></html>

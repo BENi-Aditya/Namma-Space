@@ -35,7 +35,9 @@ Requires Python 3.10+ and a desktop WebGL2 browser. No npm install is needed for
 ./start-viewer.sh --port 8081
 ```
 
-Select a model, drag to orbit, use WASD to move, Space/E up and Q/C down. **Enter walkthrough** requests first-person mouse look; Escape releases it. Some embedded browsers block pointer lock: use an ordinary desktop browser, or the drag/WASD fallback. **Reset view** recovers the overview. **Editor** exposes the preserved alignment, crop and asset controls. Save Position & Lock stores camera, alignment, crop and display settings with the model in models.json. The same default opens through the local viewer or admin library and travels with the next static package. It is not a calibrated scene setup. Geometry is in uncalibrated model units. No obstacle avoidance is implemented.
+Pick a model, drag to look around and scroll to move. Models with a walkable grid (the lobby and the lab) support click-to-walk with wall collision, and every location is searchable. The overview button shows the room from above. **Settings → Save view to library** stores the camera, levelling and crop in models.json. **Add model (.ply)** on the library page accepts a Gaussian splat or a coloured point cloud.
+
+The viewer is built from [new-webviewer/](new-webviewer/README.md) into `apps/viewer/viewer.html` and `apps/viewer/viewer-assets/`, which are committed, so serving it needs no npm. After changing its source, run `npm install` and `npm run build` there and commit the result.
 
 Models are local generated artifacts, not normal Git source. The default IMG_2008 export is 161,370,667 bytes and contains 650,682 Gaussian vertices. The manifest lists four local scenes. A fresh clone lists only the older tracked models whose assets are present. Direct viewer links also handle missing preferred exports. For the Gaussian demo, restore the original artifacts under `namma-space-project/output-models/models/`; do not expect a Gaussian asset to arrive through Git. See [reproduction](docs/REPRODUCTION.md) and [asset provenance](test/README.md).
 

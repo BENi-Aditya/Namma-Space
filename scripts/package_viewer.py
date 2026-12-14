@@ -19,17 +19,26 @@ def package(destination):
     if destination.exists():
         raise ValueError('Destination exists; choose a fresh path. Nothing overwritten.')
     data = json.loads((source / 'models.json').read_text(encoding='utf-8'))
+    # models uploaded through the backend are not in Git; the site lists them from the backend
+    data['models'] = [m for m in data['models'] if m.get('hosted') != 'backend']
+    if data.get('latest') not in [m['id'] for m in data['models']]:
+        data['latest'] = data['models'][0]['id']
     assets = {m[k] for m in data['models'] for k in ['splat', 'stl', 'ply_mesh', 'pointcloud', 'obj'] if m.get(k)}
     for asset in assets:
         source_asset = resolve_asset_path(source, asset)
         if not asset.startswith('models/') or '..' in Path(asset).parts or not source_asset.is_file():
             raise ValueError(f'Missing or unsafe asset: {asset}')
     destination.mkdir(parents=True)
-    for name in ['index.html', 'viewer.html', 'studio.css', 'gallery.js', 'models.json', 'THIRD_PARTY_NOTICES.md']:
+    for name in ['index.html', 'viewer.html', 'studio.css', 'gallery.js', 'models.json', 'backend.json', 'THIRD_PARTY_NOTICES.md']:
         shutil.copy2(source / name, destination / name)
-    shutil.copytree(source / 'lib', destination / 'lib', symlinks=False)
-    if (source / 'boundaries').is_dir():
-        shutil.copytree(source / 'boundaries', destination / 'boundaries', symlinks=False)
+    for folder in ['viewer-assets', 'vendor']:
+        shutil.copytree(source / folder, destination / folder, symlinks=False)
+    for folder in ['boundaries', 'pois']:
+        if (source / folder).is_dir():
+            shutil.copytree(source / folder, destination / folder, symlinks=False)
+    # only approved spatial setups are published, never the working runs
+    if (source / 'spatial').is_dir():
+        shutil.copytree(source / 'spatial', destination / 'spatial', symlinks=False, ignore=shutil.ignore_patterns('runs'))
     for asset in assets:
         source_asset = resolve_asset_path(source, asset)
         target = destination / asset

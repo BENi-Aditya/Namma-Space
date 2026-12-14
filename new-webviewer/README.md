@@ -6,24 +6,27 @@ uploaded.
 
 ## Run
 
-Needs Node.js 20 or later (developed on 24).
+To **use** the viewer, start the project's server from the repository root; no npm needed:
+
+```
+./start-viewer.ps1     # Windows (start-viewer.sh elsewhere), http://127.0.0.1:8080/
+```
+
+To **change** it (Node.js 20 or later):
 
 ```
 npm install
-npm run dev        # http://127.0.0.1:5173
-npm test           # generates the synthetic test building, then runs the unit tests
-npm run build      # type-check and production build into dist/
+npm run dev            # http://127.0.0.1:5173/viewer.html, borrows the library from port 8080
+npm test               # unit tests, including the real library data
+npm run build          # writes viewer.html and viewer-assets/ into ../apps/viewer; commit them
 ```
 
-Open a `.ply` with the upload button or by dropping it on the page.
+`viewer.html?model=ID` opens a library model; `viewer.html?file` is a drag-and-drop viewer for any
+`.ply`, `.compressed.ply`, `.sog` or `.spz`.
 
-URL parameters (same-origin files only): `?src=`, `?geometry=`, `?pois=`, `?webgl`.
-For a large local scene during development, put its absolute path in `test-data/scene.path`
-and open `/?src=/__test-scene` (dev server only).
-
-The synthetic test building: `npm run make-test-scene`, then
-`/?src=/demo/rooms.ply&geometry=/demo/rooms.collision.glb&pois=/demo/rooms.pois.json`.
-Note that `public/demo/` is copied into `dist/`; delete it before deploying.
+`src/library/` converts the library's saved views, crops, walkable grids and locations.
+Point clouds are shown as small round splats. STL and OBJ meshes are no longer displayed (no
+library model used them), and the old mesh editor, gizmo and STL export were removed.
 
 ## Controls
 
@@ -43,6 +46,7 @@ up axis, levelling, quality.
 
 ```
 src/
+  library/      models.json, saved views, walkable grids, locations
   engine/       SplatRenderer (adapter over the official viewer), ViewerSession (lifecycle),
                 GeometryController, NavigationController, savedView
   camera/       CameraController (springs, modes, constraint hook), InputController
@@ -239,3 +243,51 @@ has not yet been tried inside a second application.
 
 SuperSplat Viewer and PlayCanvas are MIT licensed. `npm run build` copies their licences and
 the third-party notices to `vendor/` in the output; keep them when redistributing.
+
+## Floor navigation
+
+- **Circles:** white rings on the floor are places to stand. A second ring with a centre dot follows the mouse; clicking walks exactly there without turning the view.
+- **Keys:** W A S D walk relative to the view (Shift to go faster). The walking speed is in Settings.
+- **Where the floor comes from**, in order: the model's walkable grid (`boundaryConfig`), refitted to the visible floor; its walkway network (`navGraph` in `poiConfig`); otherwise an estimate from the splats. Scenes that do not look like a room from the start view get no floor, and so no circles.
+
+## Points of interest
+
+Open **Points of interest** (pin button). On the local studio server (`start-viewer.ps1`) you can
+**Add POI**, click a surface, fill in the form and save; select a location to edit, move, hide or
+delete it. **Show on floor plan** draws the same locations on the top-down map.
+
+- Saved per model in `apps/viewer/pois/<model id>.json`; commit that file to publish it.
+- Positions are in the model file's coordinates, so changing a model's view does not move them.
+- Public static deployments are view-only. There are no user accounts: whoever can run the local
+  server can edit.
+- Files opened from disk keep their locations in the browser only; use **Export** for a copy.
+
+## Directions
+
+Pick a location (search box, panel, marker or floor plan), press **Directions**, then **Start navigation**.
+The floor plan shows you, the route and the distance left; the banner says which way to turn. You walk
+with the usual controls and are never turned or moved. Routes use the walkable map, stay round scanned
+furniture where they can, and cover one level only (no stairs or lifts).
+
+## Model Editor (automation)
+
+On the local server, open a model's **Model Editor** from the library and press **Automate**.
+It needs Python with numpy, scipy and opencv-python; no GPU. Review each part, then
+**Save approved results**. Approved versions live in `apps/viewer/spatial/<model>/` and can be rolled
+back; originals are never overwritten. Z-up (Nerfstudio) splat exports only. It does no location
+labelling: points of interest stay manual.
+
+**Explore** is view only (space, locations, floor plan). **Model Editor** (`viewer.html?edit=1`, local server)
+is the full viewer with every tool, plus **Automate** in the top-right corner.
+
+## Create a model from a video (GPU server)
+
+1. Create `namma-space-project/.work/gpu.json` (not committed):
+   `{"host": "user@gpu-server", "dir": "/workspace/namma-recon", "vram": 14}`
+2. SSH to that host must work with a key, without a password.
+3. Run `start-viewer.ps1`, open the library, choose **Create from video**.
+
+The laptop copies the video over SSH and starts `scripts/gpu/runner.py` there. It runs
+`scripts/pipeline/reconstruct.py` (camera solving on CPU, training and export through `gpu`), then the
+model is copied back and registered. Jobs continue if the laptop disconnects. No port is opened on the
+server; the site itself is local only.

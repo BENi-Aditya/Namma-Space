@@ -131,7 +131,8 @@ def _register_model(viewer, room, ply, method="splatfacto"):
     os.replace(temp, manifest)
 
 
-def run_pipeline(video, room, iterations, execute=False, method="splatfacto", device="cuda", viewer_port=None, num_frames_target=300):
+def run_pipeline(video, room, iterations, execute=False, method="splatfacto", device="cuda", viewer_port=None, num_frames_target=300, stage="all"):
+    """`stage`: "prepare" extracts frames and solves cameras (no GPU needed); "train" continues from that."""
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', room):
         raise ValueError('Room ID must contain only letters, digits, underscores or hyphens (max 64).')
     if method == 'splatfacto' and device != 'cuda':
@@ -143,7 +144,8 @@ def run_pipeline(video, room, iterations, execute=False, method="splatfacto", de
     training = WORK / f'training-{room}'
     export = VIEWER / 'models' / room
     manifest = json.loads((VIEWER / 'models.json').read_text(encoding='utf-8'))
-    if any(p.exists() for p in [processed, training, export]) or any(m['id'] == room for m in manifest['models']):
+    fresh = [training, export] if stage == 'train' else [processed, training, export]
+    if any(p.exists() for p in fresh) or any(m['id'] == room for m in manifest['models']):
         raise ValueError('Room already exists. Choose a new ID; existing data will never be deleted or overwritten.')
     
     target_frames = num_frames_target or 300
@@ -172,14 +174,18 @@ def run_pipeline(video, room, iterations, execute=False, method="splatfacto", de
     if not execute:
         print('DRY RUN: no files created, no reconstruction or training started. Use --execute after reviewing device, iteration count and output paths.')
         return
-    for executable in ['ns-process-data', 'ns-train', 'ns-export', 'ffmpeg', 'colmap']:
+    needed = ['ns-process-data', 'ffmpeg', 'colmap'] if stage == 'prepare' else ['ns-train', 'ns-export'] if stage == 'train' else ['ns-process-data', 'ns-train', 'ns-export', 'ffmpeg', 'colmap']
+    for executable in needed:
         if not shutil.which(executable):
             raise ValueError(f'Missing executable: {executable}; activate the reconstruction environment.')
     check = {'cuda': 'torch.cuda.is_available()', 'mps': 'torch.backends.mps.is_available()', 'cpu': 'True'}[device]
-    capability = subprocess.run([sys.executable, '-c', f'import torch; raise SystemExit(0 if {check} else 1)'])
-    if capability.returncode:
+    capability = stage != 'prepare' and subprocess.run([sys.executable, '-c', f'import torch; raise SystemExit(0 if {check} else 1)']).returncode
+    if capability:
         raise ValueError(f'{device} is unavailable in this Python environment. No training started.')
-    processed.mkdir(parents=True)
+    if stage == 'train':
+        validate_poses(processed)
+    else:
+        processed.mkdir(parents=True)
     os.environ.setdefault('PYTORCH_ENABLE_MPS_FALLBACK', '1')
     digest = hashlib.sha256()
     with video.open('rb') as stream:
@@ -190,9 +196,13 @@ def run_pipeline(video, room, iterations, execute=False, method="splatfacto", de
               'commands': commands, 'state': 'processing'}
     record_file = processed / 'run.json'
     try:
-        print("NAMMA_STAGE processing", flush=True)
-        subprocess.run(commands[0], check=True, cwd=ROOT)
+        if stage != 'train':
+            print("NAMMA_STAGE processing", flush=True)
+            subprocess.run(commands[0], check=True, cwd=ROOT)
         record['registered_frames'] = validate_poses(processed)
+        if stage == 'prepare':
+            record['state'] = 'cameras solved'
+            return
         print("NAMMA_STAGE training", flush=True)
         subprocess.run(commands[1], check=True, cwd=ROOT)
         configs = list(training.rglob('config.yml'))
@@ -243,11 +253,12 @@ def main():
     parser.add_argument('--device', choices=['mps', 'cuda', 'cpu'], default='mps' if sys.platform == 'darwin' else 'cuda')
     parser.add_argument('--viewer-port', type=int)
     parser.add_argument('--execute', action='store_true')
+    parser.add_argument('--stage', choices=['all', 'prepare', 'train'], default='all')
     args = parser.parse_args()
     if args.iterations < 1:
         parser.error('iterations must be positive')
     try:
-        run_pipeline(args.video, args.room, args.iterations, args.execute, args.method, args.device, args.viewer_port)
+        run_pipeline(args.video, args.room, args.iterations, args.execute, args.method, args.device, args.viewer_port, stage=args.stage)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'Pipeline stopped: {error}\n')
 

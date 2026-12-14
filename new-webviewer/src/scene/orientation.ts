@@ -9,6 +9,8 @@ export interface Orientation {
   /** Fine levelling, degrees about world X and Z. */
   tiltX: number;
   tiltZ: number;
+  /** Rotation saved with a library model, applied to the file before `up`. */
+  model?: [number, number, number, number];
 }
 
 const BASE_EULER: Record<UpAxis, [number, number, number]> = {
@@ -24,10 +26,11 @@ export function defaultUpAxis(format: SceneFormat, upHint: '+z' | null | undefin
 }
 
 /** Rotation that takes file coordinates into the Y-up world. */
-export function orientationQuat({ up, tiltX, tiltZ }: Orientation): Quat {
+export function orientationQuat({ up, tiltX, tiltZ, model }: Orientation): Quat {
   const base = new Quat().setFromEulerAngles(...BASE_EULER[up]);
   const tilt = new Quat().setFromEulerAngles(tiltX, 0, tiltZ);
-  return new Quat().mul2(tilt, base);
+  const q = new Quat().mul2(tilt, base);
+  return model ? q.mul(new Quat(...model)) : q;
 }
 
 export function rotatePoints(points: Float32Array, q: Quat): Float32Array {

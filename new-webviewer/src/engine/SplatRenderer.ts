@@ -10,7 +10,7 @@ import '@playcanvas/supersplat-viewer/viewer.css';
 import type { Entity, Quat } from 'playcanvas';
 import { forwardOf, type CameraController } from '../camera/CameraController';
 import type { Vec3Tuple } from '../utils/math';
-import { applyRoomCrop, type RoomCrop } from './roomCrop';
+import { applyRoomCrop, type FileCrop, type RoomCrop } from './roomCrop';
 
 export type RendererPreference = 'webgpu' | 'webgl';
 
@@ -42,14 +42,19 @@ export interface Bounds {
   max: Vec3Tuple;
 }
 
+type XYZ = { x: number; y: number; z: number };
+
 export class SplatRenderer {
   private handle: ViewerHandle | null = null;
+  /** The engine viewer's depth picker, handed over once the scene is up. */
+  private picker: { pickSurface(x: number, y: number): Promise<{ position: XYZ; normal: XYZ } | null> } | null = null;
   private host = document.createElement('div');
   private url: string;
   private destroyed = false;
   private rotation: Quat | null = null;
   private crop: RoomCrop | null = null;
   private cropDirty = false;
+  private fileCrop: FileCrop | null = null;
   private appliedRotation: Entity | null = null;
   /** Scene extent for clipping planes. */
   private clipRadius = 100;
@@ -101,6 +106,7 @@ export class SplatRenderer {
     // keyboard and gamepad belong to us
     state.inputEnabled = false;
 
+    events.on('picker:ready', (picker: NonNullable<SplatRenderer['picker']>) => (this.picker = picker));
     events.on('progress:changed', (p: number) => this.options.onProgress(p));
     const loaded = () => this.options.onLoaded();
     if (state.loaded) loaded();
@@ -131,7 +137,7 @@ export class SplatRenderer {
       handle.app.renderNextFrame = true;
     }
     if (splat?.gsplat && this.cropDirty) {
-      applyRoomCrop(splat, this.crop);
+      applyRoomCrop(splat, this.crop, this.fileCrop);
       this.cropDirty = false;
       handle.app.renderNextFrame = true;
     }
@@ -152,6 +158,19 @@ export class SplatRenderer {
     camera.camera.farClip = Math.max(depth + this.clipRadius, this.sceneScale * 4);
   }
 
+  /** The splat surface at a screen position (0..1 from the top left), or null for empty space. */
+  async pick(x: number, y: number): Promise<{ point: Vec3Tuple; normal: Vec3Tuple } | null> {
+    try {
+      const hit = await this.picker?.pickSurface(x, y);
+      if (!hit) return null;
+      const { position: p, normal: n } = hit;
+      return { point: [p.x, p.y, p.z], normal: [n.x, n.y, n.z] };
+    } catch (err) {
+      console.warn('Could not pick a point in the scene:', err);
+      return null;
+    }
+  }
+
   setOrientation(rotation: Quat) {
     this.rotation = rotation;
     this.appliedRotation = null;
@@ -162,6 +181,14 @@ export class SplatRenderer {
   setRoomCrop(crop: RoomCrop | null) {
     if (!crop && !this.crop) return;
     this.crop = crop;
+    this.cropDirty = true;
+    if (this.handle) this.handle.app.renderNextFrame = true;
+  }
+
+  /** A library model's saved crop (null shows everything). */
+  setFileCrop(crop: FileCrop | null) {
+    if (!crop && !this.fileCrop) return;
+    this.fileCrop = crop;
     this.cropDirty = true;
     if (this.handle) this.handle.app.renderNextFrame = true;
   }

@@ -159,6 +159,12 @@ export class CameraController {
     this.moveAnchor([0, 1, 2].map((i) => (-r[i] * dx + u[i] * dy) * s) as Vec3Tuple);
   }
 
+  /** Keyboard walking: a ground-plane step, subject to the constraint. */
+  walk(delta: Vec3Tuple) {
+    this.userTookOver();
+    this.moveAnchor(delta);
+  }
+
   private moveAnchor(delta: Vec3Tuple) {
     if (this.planar && this.mode === 'look') delta = [delta[0], 0, delta[2]];
     const from = this.getTargetPose().position;

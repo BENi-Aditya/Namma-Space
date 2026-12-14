@@ -3,7 +3,7 @@
  * This finds dense horizontal layers only. It does not detect walls or rooms, and its
  * result is a suggestion for the user to confirm.
  */
-import { DEG, percentile } from '../utils/math';
+import { DEG, percentile, type Vec3Tuple } from '../utils/math';
 
 export interface LevelEstimate {
   floorY: number;
@@ -115,4 +115,33 @@ function fitFloor(points: Float32Array, floorY: number, band: number) {
   const b = (czy * cxx - cxy * cxz) / det;
   // rising toward +x needs a negative rotation about Z; rising toward +z a positive one about X
   return { x: Math.atan(b) / DEG, z: -Math.atan(a) / DEG, residual: Math.sqrt(err / m) };
+}
+
+/**
+ * Starting heights and scale for a new floor plan. The visitor's eye is the reference: a
+ * plan made with these values keeps the camera exactly where it is. The detected ceiling is
+ * only a suggestion (a table top or a beam can be taken for it), so it is used only when it
+ * gives a believable room height.
+ *
+ * @param known floor and scale of the collision geometry under the camera, if any
+ */
+export function planLevels(
+  estimate: LevelEstimate | null,
+  eye: Vec3Tuple,
+  eyeHeight: number,
+  known: { floorY: number; unitsPerMeter: number } | null,
+): { floorY: number; ceilingY: number; unitsPerMeter: number; ceilingFromScan: boolean } {
+  let floorY: number;
+  let unitsPerMeter: number;
+  if (known) ({ floorY, unitsPerMeter } = known);
+  else if (estimate && eye[1] > estimate.floorY) {
+    floorY = estimate.floorY;
+    unitsPerMeter = (eye[1] - floorY) / eyeHeight;
+  } else {
+    unitsPerMeter = estimate ? (estimate.ceilingY - estimate.floorY) / 3 : 1;
+    floorY = estimate?.floorY ?? eye[1] - eyeHeight;
+  }
+  const metres = estimate ? (estimate.ceilingY - floorY) / unitsPerMeter : 0;
+  const ceilingFromScan = metres >= 2.2 && metres <= 8;
+  return { floorY, unitsPerMeter, ceilingFromScan, ceilingY: ceilingFromScan ? estimate!.ceilingY : floorY + 3 * unitsPerMeter };
 }

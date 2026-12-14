@@ -12,7 +12,7 @@ import { categoryIndex, type FloorPlan, type SpatialMesh } from '../spatial/type
 import type { Vec3Tuple } from '../utils/math';
 
 export interface GeometryState {
-  source: 'plan' | 'glb';
+  source: 'plan' | 'glb' | 'library';
   name: string;
   triangles: number;
   warnings: string[];
@@ -30,7 +30,16 @@ export class GeometryController {
 
   constructor(private camera: CameraController) {}
 
+  /** A library model's own walkable grid; its cells already keep clear of walls. */
+  setMesh(mesh: SpatialMesh, unitsPerMeter: number, name: string, radius = 0.1) {
+    this.agent.radius = radius;
+    this.plan = null;
+    this.install(mesh, unitsPerMeter, 'library', name, []);
+  }
+
   setPlan(plan: FloorPlan) {
+    // the tight radius of a library grid does not apply to hand-drawn walls
+    if (this.state?.source === 'library') this.agent.radius = DEFAULT_AGENT.radius;
     this.install(planToMesh(plan), plan.unitsPerMeter, 'plan', 'Floor plan', []);
     this.plan = plan;
   }
@@ -91,6 +100,7 @@ export class GeometryController {
   }
 
   clear() {
+    this.agent.radius = DEFAULT_AGENT.radius;
     this.world = null;
     this.plan = null;
     this.state = null;
@@ -128,7 +138,7 @@ export class GeometryController {
     if (this.walking) {
       const spot = this.findStanding(pose.position[0], pose.position[2]);
       if (spot) {
-        this.camera.jumpTo({ ...pose, position: spot, pitch: Math.max(-20, Math.min(20, pose.pitch)) });
+        this.camera.jumpTo({ ...pose, position: spot });
         this.camera.setConstraint(new WalkConstraint(this.world!), true);
         return true;
       }

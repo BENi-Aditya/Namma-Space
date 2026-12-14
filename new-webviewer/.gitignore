@@ -1,9 +1,8 @@
 node_modules/
 dist/
-public/vendor/
 test-data/
 *.ply
 *.sog
 *.spz
 *.log
-public/demo/
+public/

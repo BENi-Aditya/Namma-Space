@@ -7,16 +7,30 @@ import type { CleanupResult } from '../cleanup/cleanPly';
 import type { CleanupOptions } from '../cleanup/filters';
 import { CameraController, type CameraPose } from '../camera/CameraController';
 import { NO_CONSTRAINT } from '../camera/constraints';
+import { attachKeys } from '../camera/KeyboardMove';
+import { NavMarkers } from '../overlay/NavMarkers';
+import { autoFloor, graphFloor } from '../spatial/autoFloor';
+import { alignToFloor } from '../spatial/floorFit';
 import { DebugOverlay } from '../overlay/DebugOverlay';
+import { viewOf } from '../overlay/projection';
 import type { AgentConfig } from '../spatial/collision';
-import { detectLevels, type LevelEstimate } from '../spatial/floorDetect';
+import { detectLevels, planLevels, type LevelEstimate } from '../spatial/floorDetect';
 import { parseFloorPlan } from '../spatial/plan';
-import type { FloorPlan } from '../spatial/types';
+import { categoryIndex, type FloorPlan } from '../spatial/types';
 import { GeometryController, type GeometryState } from './GeometryController';
 import { detectRoomBox, roomBoxFromFootprint, type RoomBox } from '../scene/roomBox';
+import { cropBox, cropFrame, cropOf, NO_CROP, toViewer, orientationOf, startPose, toViewState, type CropPercent } from '../library/convert';
+import type { LibraryScene } from '../library/loadModel';
 import { NavigationController, type TravelResult } from './NavigationController';
 import { navGridTriangles } from '../navigation/navgrid';
 import { parsePois, type Poi } from '../navigation/poi';
+import { PoiController } from '../pois/controller';
+import { Navigator, type NavContext } from '../navigation/navigator';
+import { cellCentre, type NavGrid } from '../navigation/navgrid';
+import { toRecord, type PoiRecord } from '../pois/model';
+import { browserStore, serverStore } from '../pois/store';
+import { PoiLayer } from '../overlay/PoiLayer';
+import { PoiCursor, type SurfaceHit } from '../overlay/PoiCursor';
 import type { CameraMode } from '../camera/CameraConfig';
 import { attachInput } from '../camera/InputController';
 import { defaultUpAxis, orientationQuat, rotatePoints, type Orientation } from '../scene/orientation';
@@ -24,6 +38,17 @@ import { computeSceneLayout, layoutFromBounds, type SceneLayout } from '../scene
 import { prepareScene, type PreparedScene } from '../scene/SceneLoader';
 import { readSavedView, writeSavedView, type SceneViewConfig } from './savedView';
 import { SplatRenderer, type RendererPreference } from './SplatRenderer';
+
+export interface MapData {
+  /** Walkable strips as [x0, z0, x1, z1]. */
+  floor: [number, number, number, number][];
+  min: [number, number];
+  max: [number, number];
+  /** x,z pairs of splats at wall height. */
+  walls: Float32Array;
+  /** Approved room names, placed on the map. */
+  labels: { name: string; x: number; z: number }[];
+}
 
 export interface SceneInfo {
   name: string;
@@ -54,13 +79,15 @@ export interface Snapshot {
   agent: AgentConfig;
   cleanup: CleanupState;
   notice: string | null;
-  showPath: boolean;
   /** Hide splats outside the room. */
   roomOnly: boolean;
   /** Metres kept around the room in the overview. */
   roomMargin: number;
   speed: number;
   pois: Poi[];
+  /** Set when the scene came from the model library. */
+  library: { id: string; canSave: boolean } | null;
+  crop: CropPercent;
   /** Incremented on camera cuts so the UI can cross-fade. */
   cut: number;
 }
@@ -112,11 +139,12 @@ const INITIAL: Snapshot = {
   agent: { radius: 0.25, eyeHeight: 1.6, stepHeight: 0.35 },
   cleanup: NO_CLEANUP,
   notice: null,
-  showPath: true,
   roomOnly: true,
   roomMargin: 0.3,
   speed: 1.4,
   pois: [],
+  library: null,
+  crop: NO_CROP,
   cut: 0,
 };
 
@@ -124,14 +152,19 @@ export class ViewerSession {
   readonly camera = new CameraController();
   readonly geometry = new GeometryController(this.camera);
   private overlay: DebugOverlay | null = null;
-  private path: [number, number, number][] | null = null;
-  readonly navigation = new NavigationController(this.camera, {
-    onPath: (path) => {
-      this.path = path;
-      this.overlay?.set({ path: this.snapshot.showPath ? path : null });
-    },
-    onMarker: (marker) => this.overlay?.set({ marker }),
-  });
+  private markers: NavMarkers | null = null;
+  private poiLayer: PoiLayer | null = null;
+  private cursor: PoiCursor | null = null;
+  readonly pois = new PoiController((pois) => this.set({ pois }));
+  readonly navigator = new Navigator(
+    () => this.navContext(),
+    (id) => this.pois.get().pois.find((p) => p.id === id),
+  );
+  /** Which cells have furniture over them, worked out as routes ask. */
+  private furniture: { grid: NavGrid; clutter: object | null; cells: Int8Array } | null = null;
+  private map: { grid: NavGrid; samples: Float32Array | null; data: MapData } | null = null;
+  private detachKeys: (() => void) | null = null;
+  readonly navigation = new NavigationController(this.camera);
   private cleanupBlob: Blob | null = null;
   private cleanupSample: Float32Array | null = null;
   private cleanupAbort: AbortController | null = null;
@@ -144,7 +177,15 @@ export class ViewerSession {
   private layout: SceneLayout | null = null;
   /** Position sample of the current scene, file space. */
   private samples: Float32Array | null = null;
+  /** `samples` rotated into world space; rotating is too costly to repeat. */
+  private rotated: { from: Float32Array; up: Orientation; points: Float32Array } | null = null;
   private scanRoom: RoomBox | null = null;
+  private allSamples: Float32Array | null = null;
+  private fileBounds: { min: [number, number, number]; max: [number, number, number] } | null = null;
+  private library: LibraryScene | null = null;
+  private libraryStart: CameraPose | null = null;
+  /** Token of the local studio server; views can be saved to models.json with it. */
+  saveToken: string | null = null;
   private abort: AbortController | null = null;
   private stage: HTMLElement | null = null;
   private detachInput: (() => void) | null = null;
@@ -171,13 +212,50 @@ export class ViewerSession {
   mount(stage: HTMLElement, surface: HTMLElement) {
     this.stage = stage;
     this.detachInput = attachInput(surface, this.camera, (x, y) => {
+      // while placing a location, a click chooses the spot instead of walking there
+      if (this.pois.picking) return void this.placePoi(x, y, surface.clientWidth, surface.clientHeight);
+      this.pois.select(null);
       if (!this.snapshot.walking) return;
       const result = this.navigation.click(x, y, surface.clientWidth, surface.clientHeight);
       this.report(result);
     });
     this.overlay = new DebugOverlay(stage, () => this.camera.getPose());
+    this.markers = new NavMarkers(
+      stage,
+      surface,
+      () => this.camera.getPose(),
+      () => this.snapshot.status === 'ready' && this.snapshot.walking && this.camera.mode === 'look' && !this.pois.picking,
+    );
+    this.poiLayer = new PoiLayer(
+      surface,
+      this.pois,
+      () => this.camera.getPose(),
+      () => ({
+        unitsPerMeter: this.geometry.world?.unitsPerMeter ?? 0,
+        clutter: this.navigation.source?.clutter ?? null,
+        destination: this.navigator.get().destination,
+      }),
+    );
+    this.cursor = new PoiCursor(
+      stage,
+      surface,
+      () => this.camera.getPose(),
+      () => this.snapshot.status === 'ready' && this.pois.picking,
+      (x, y, width, height) => this.surfaceAt(x, y, width, height),
+    );
+    this.detachKeys = attachKeys((intent) => this.navigation.setMoveIntent(intent));
+    // ten times a second is plenty for guidance, and costs nothing while nobody moves
+    const guide = setInterval(() => this.snapshot.status === 'ready' && this.navigator.update(), 100);
     return () => {
+      clearInterval(guide);
       this.detachInput?.();
+      this.detachKeys?.();
+      this.markers?.destroy();
+      this.poiLayer?.destroy();
+      this.cursor?.destroy();
+      this.cursor = null;
+      this.poiLayer = null;
+      this.markers = null;
       this.overlay?.destroy();
       this.overlay = null;
       this.dispose();
@@ -187,7 +265,7 @@ export class ViewerSession {
 
   // ---- scene lifecycle ----------------------------------------------------
 
-  async load(file: File, viewConfig?: SceneViewConfig) {
+  async load(file: File, viewConfig?: SceneViewConfig, library?: LibraryScene | null) {
     if (!this.stage) return;
     this.abort?.abort();
     const abort = new AbortController();
@@ -221,8 +299,11 @@ export class ViewerSession {
       this.set({ status: 'error', error: `The renderer could not load this scene. ${text}` });
     };
 
-    const saved = viewConfig ?? readSavedView(file);
-    const orientation: Orientation = readPlan(file)?.orientation ?? saved?.orientation ?? {
+    this.library = library ?? null;
+    // a library model's saved setup wins over anything remembered in this browser
+    const fromLibrary = library && (library.model.viewState || library.model.cameraUp) ? orientationOf(library.model) : null;
+    const saved = viewConfig ?? (library ? null : readSavedView(file));
+    const orientation: Orientation = fromLibrary ?? (library ? null : readPlan(file)?.orientation) ?? saved?.orientation ?? {
       up: defaultUpAxis(prepared.format, prepared.analysis?.info.upHint),
       tiltX: 0,
       tiltZ: 0,
@@ -232,15 +313,25 @@ export class ViewerSession {
     const onLoaded = () => {
       if (!this.renderer || abort.signal.aborted) return;
       const info = prepared.analysis?.info;
-      this.samples = prepared.analysis?.samples ?? this.renderer.sampleCenters();
+      this.allSamples = prepared.analysis?.samples ?? this.renderer.sampleCenters();
+      this.fileBounds = library ? cropFrame(library.model) : null;
+      const crop = library ? cropOf(library.model) : NO_CROP;
+      this.set({ crop });
+      this.samples = this.croppedSamples(crop);
       this.applyOrientation(orientation);
-      this.camera.jumpTo(saved?.start ?? this.layout!.start);
-      this.restorePlan();
-      this.restorePois();
+      this.applyFileCrop(crop, orientation);
+      this.set({ orientation });
+      if (library) this.enterLibrary(library);
+      else {
+        this.camera.jumpTo(saved?.start ?? this.layout!.start);
+        this.restorePlan();
+        this.restorePois();
+      }
       this.set({
         status: 'ready',
-        mode: 'look',
+        mode: this.camera.mode,
         orientation,
+        library: library ? { id: library.model.id, canSave: !!this.saveToken } : null,
         hasSavedView: !!readSavedView(file),
         info: {
           name: file.name,
@@ -256,7 +347,8 @@ export class ViewerSession {
     };
 
     try {
-      const renderer = await this.createRenderer(file, prepared.format, abort.signal, {
+      // prepared.file differs from `file` for converted point clouds
+      const renderer = await this.createRenderer(prepared.file, prepared.format, abort.signal, {
         onLoaded: () => {
           isLoaded = true;
           onLoaded();
@@ -314,6 +406,7 @@ export class ViewerSession {
         if (!loaded || !this.renderer || abort.signal.aborted) return;
         this.renderer.getWorldBounds();
         this.renderer.setSceneScale(this.layout!.scale);
+        this.applyFileCrop(this.snapshot.crop, orientation);
         this.updateCrop();
         this.set({ status: 'ready' });
         resolve(true);
@@ -338,6 +431,127 @@ export class ViewerSession {
     });
   }
 
+  // ---- model library -------------------------------------------------------
+
+  private aspect() {
+    return this.stage ? this.stage.clientWidth / Math.max(this.stage.clientHeight, 1) : 16 / 9;
+  }
+
+  private enterLibrary(scene: LibraryScene) {
+    const start = startPose(scene.model, this.aspect());
+    this.libraryStart = start;
+    const pose = start ?? this.layout!.start;
+    this.camera.jumpTo(pose);
+    // a plan the user drew for this model wins over the built-in walkable map
+    const drawn = this.prepared && readPlan(this.prepared.file);
+    const fits = drawn && (!scene.geometry || (drawn.unitsPerMeter > scene.geometry.unitsPerMeter * 0.5 && drawn.unitsPerMeter < scene.geometry.unitsPerMeter * 2));
+    if (scene.geometry && fits) this.restorePlan();
+    else if (scene.geometry) {
+      const { mesh, unitsPerMeter, name } = scene.geometry;
+      const points = this.worldSamples();
+      // a stepped floor already follows the scan; fitting one plane would flatten it
+      this.geometry.setMesh(points && !scene.geometry.stepped ? alignToFloor(mesh, unitsPerMeter, points) : mesh, unitsPerMeter, name, scene.geometry.bodyRadius);
+      this.geometryChanged();
+    } else {
+      this.restorePlan();
+      if (!this.geometry.world) this.proxyFloor(pose, scene);
+      // an object seen from outside is turned around, not walked through
+      const { min, max } = this.layout!;
+      const outside = pose.position.some((v, i) => v < min[i] - (max[i] - min[i]) * 0.1 || v > max[i] + (max[i] - min[i]) * 0.1);
+      if (start && outside && !this.geometry.world) {
+        const centre = min.map((v, i) => (v + max[i]) / 2);
+        this.camera.setMode('orbit', Math.hypot(...pose.position.map((v, i) => v - centre[i])));
+        this.set({ roomOnly: false });
+      }
+    }
+    this.openLibraryPois(scene);
+    this.placeMarkers();
+  }
+
+  private openLibraryPois(scene: LibraryScene) {
+    const frame = orientationQuat(this.snapshot.orientation!);
+    // until something is saved, the locations that came with the scan are the list
+    const records = scene.saved ?? scene.pois.map((p) => toRecord({ ...p, category: 'Other' }, frame));
+    const store = this.saveToken && !scene.savedError ? serverStore(scene.model.id, this.saveToken) : null;
+    this.pois.open(records, store, frame, scene.savedError ?? null);
+  }
+
+  /**
+   * No authored walkable grid: use the model's walkway network if it has one, else estimate
+   * the floor from the splats when the scene looks like a room.
+   */
+  private proxyFloor(pose: CameraPose, scene: LibraryScene) {
+    const graph = scene.navGraph;
+    let floor = null;
+    if (graph) {
+      const map = toViewer(scene.model);
+      const nodes = Object.fromEntries(Object.entries(graph.nodes).map(([id, p]) => [id, map(p)]));
+      floor = graphFloor(nodes, graph.edges ?? [], pose.position);
+    } else {
+      const points = this.worldSamples();
+      floor = points ? autoFloor(points, pose.position) : null;
+    }
+    if (!floor) return;
+    this.geometry.setMesh(floor.mesh, floor.unitsPerMeter, `${scene.model.name} ${graph ? 'walkways' : 'estimated floor'}`);
+    this.geometryChanged();
+  }
+
+  /** Permanent circles: the scan's navigation points and locations, then the open floor. */
+  private placeMarkers() {
+    const world = this.geometry.world;
+    if (world) {
+      const map = this.library ? toViewer(this.library.model) : null;
+      const authored = map ? this.library!.navPoints.map((p) => map(p)) : [];
+      const pose = this.camera.getTargetPose().position;
+      this.navigation.placeMarkers(pose, [...authored, ...this.snapshot.pois.map((p) => p.position)], this.worldSamples());
+    }
+    this.markers?.set(this.navigation.source);
+  }
+
+  private croppedSamples(crop: CropPercent): Float32Array | null {
+    const all = this.allSamples;
+    const box = all && this.fileBounds ? cropBox(crop, this.fileBounds.min, this.fileBounds.max) : null;
+    if (!all || !box) return all;
+    const out: number[] = [];
+    for (let i = 0; i < all.length; i += 3) {
+      if ([0, 1, 2].every((k) => all[i + k] >= box.min[k] && all[i + k] <= box.max[k])) out.push(all[i], all[i + 1], all[i + 2]);
+    }
+    return new Float32Array(out);
+  }
+
+  private applyFileCrop(crop: CropPercent, orientation: Orientation) {
+    const box = this.fileBounds ? cropBox(crop, this.fileBounds.min, this.fileBounds.max) : null;
+    const q = orientationQuat(orientation);
+    this.renderer?.setFileCrop(box ? { ...box, toFile: [-q.x, -q.y, -q.z, q.w] } : null);
+  }
+
+  setCrop(crop: CropPercent) {
+    if (!this.snapshot.orientation) return;
+    this.set({ crop });
+    this.samples = this.croppedSamples(crop);
+    this.applyFileCrop(crop, this.snapshot.orientation);
+  }
+
+  /** Write the current view, levelling and crop into models.json (local studio only). */
+  async saveLibraryView() {
+    const model = this.library?.model;
+    if (!model || !this.saveToken || !this.snapshot.orientation) return;
+    const state = toViewState(model, this.camera.getTargetPose(), this.snapshot.orientation, this.snapshot.crop, this.aspect());
+    try {
+      const response = await fetch('/api/view-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Namma-Token': this.saveToken },
+        body: JSON.stringify({ id: model.id, state }),
+      });
+      if (!response.ok) throw new Error((await response.json()).error ?? `HTTP ${response.status}`);
+      model.viewState = state;
+      this.libraryStart = startPose(model, this.aspect());
+      this.set({ notice: 'Saved as this model\u2019s default view. Commit and push to publish it.' });
+    } catch (err) {
+      this.set({ notice: `Could not save the view. ${message(err)}` });
+    }
+  }
+
   private applyOrientation(orientation: Orientation) {
     const renderer = this.renderer;
     if (!renderer || !this.prepared) return;
@@ -351,6 +565,7 @@ export class ViewerSession {
     this.scanRoom = samples?.length ? detectRoomBox(rotatePoints(samples, q)) : null;
     this.frameRoom();
     this.camera.sceneScale = this.layout.scale;
+    this.pois.setFrame(q);
     renderer.setSceneScale(this.layout.scale);
     this.updateCrop('look');
   }
@@ -413,10 +628,16 @@ export class ViewerSession {
     this.cleanupAbort?.abort();
     this.cleanupBlob = null;
     this.cleanupSample = null;
+    this.rotated = null;
     this.navigation.setWorld(null);
     this.geometry.clear();
-    this.overlay?.set({ mesh: null, walkable: null, path: null, removed: null, marker: null, pois: [] });
-    this.set({ pois: [], geometry: null, walking: false, cleanup: NO_CLEANUP, notice: null, mode: 'look' });
+    this.overlay?.set({ mesh: null, walkable: null, removed: null });
+    this.pois.close();
+    this.navigator.stop();
+    this.furniture = null;
+    this.map = null;
+    this.markers?.set(null);
+    this.set({ geometry: null, walking: false, cleanup: NO_CLEANUP, notice: null, mode: 'look' });
   }
 
   dismissError() {
@@ -452,67 +673,165 @@ export class ViewerSession {
     this.set({ speed });
   }
 
-  private setPois(pois: Poi[], persist = true) {
-    this.set({ pois });
-    this.overlay?.set({ pois: pois.map((p) => ({ position: p.position, label: p.name })) });
-    if (!persist || !this.prepared) return;
-    try {
-      localStorage.setItem(poiKey(this.prepared.file), JSON.stringify({ version: 1, pois }));
-    } catch {
-      // storage unavailable
-    }
-  }
-
+  /** A file opened from disk has no library entry: its locations stay in this browser. */
   private restorePois() {
+    if (!this.prepared || !this.snapshot.orientation) return;
+    const frame = orientationQuat(this.snapshot.orientation);
+    const key = poiKey(this.prepared.file);
+    let records: PoiRecord[] = [];
+    let error: string | null = null;
     try {
-      const saved = this.prepared && localStorage.getItem(poiKey(this.prepared.file));
-      if (saved) this.setPois(parsePois(saved), false);
+      const saved = localStorage.getItem(key);
+      const data = saved ? JSON.parse(saved) : null;
+      if (data) records = data.version === 2 ? data.pois : parsePois(saved!).map((p) => toRecord(p, frame));
     } catch (err) {
       console.warn('Could not restore locations:', err);
+      error = 'The locations saved in this browser could not be read.';
     }
+    this.pois.open(records, browserStore(key), frame, error);
   }
 
   async importPois(file: File) {
     try {
-      this.setPois(parsePois(await file.text()));
+      await this.pois.importAll(parsePois(await file.text()));
     } catch (err) {
       this.set({ notice: `Could not import locations. ${message(err)}` });
     }
   }
 
-  /** Record the spot the visitor is standing on as a location. */
-  addPoiHere(name: string, category: string) {
-    const world = this.geometry.world;
+  /** The surface under a screen point: the splats there, else the walkable floor. */
+  private async surfaceAt(x: number, y: number, width: number, height: number): Promise<SurfaceHit | null> {
     const pose = this.camera.getPose();
-    if (!world || !this.snapshot.walking || !name.trim()) return;
-    const position: [number, number, number] = [pose.position[0], pose.position[1] - world.eyeHeight, pose.position[2]];
-    this.setPois([
-      ...this.snapshot.pois,
-      {
-        id: crypto.randomUUID(),
-        name: name.trim(),
-        category: category.trim() || 'other',
-        level: 0,
-        position,
-        destination: { position, yaw: Math.round(pose.yaw) },
-      },
-    ]);
+    let hit: SurfaceHit | null = (await this.renderer?.pick(x / width, y / height)) ?? null;
+    const world = this.geometry.world;
+    if (!hit && world) {
+      const floor = categoryIndex('floor');
+      const down = world.bvh.raycast(pose.position, viewOf(pose, width, height).ray(x, y), Infinity, (t) => world.categoryOf(t) === floor);
+      if (down) hit = { point: down.point, normal: [0, 1, 0] };
+    }
+    return hit && this.insideScene(hit.point) ? hit : null;
   }
 
-  clearPois() {
-    this.setPois([]);
+  /** Choose where a location goes. The preview reticle asks the same question. */
+  private async placePoi(x: number, y: number, width: number, height: number) {
+    const hit = await this.surfaceAt(x, y, width, height);
+    if (hit && this.pois.picking) this.cursor?.confirm(hit);
+    this.pois.place(hit?.point ?? null);
+  }
+
+  /** Rejects stray splats far outside the space. */
+  private insideScene(p: [number, number, number]): boolean {
+    const world = this.geometry.world;
+    const bounds = world ? world.bounds : this.layout;
+    if (!bounds) return false;
+    const margin = world ? world.unitsPerMeter * 2 : (this.layout?.scale ?? 1) * 0.1;
+    // the walkable data says nothing reliable about height
+    return [0, 2].every((i) => p[i] >= bounds.min[i] - margin && p[i] <= bounds.max[i] + margin);
+  }
+
+  // ---- directions ----------------------------------------------------------
+
+  private navContext(): NavContext {
+    const world = this.geometry.world;
+    const grid = this.navigation.grid;
+    const pose = this.camera.mode === 'look' ? this.camera.getPose() : this.walkPose();
+    const unitsPerMeter = world?.unitsPerMeter ?? 1;
+    const feet: [number, number, number] = [pose.position[0], pose.position[1] - (world?.eyeHeight ?? 0), pose.position[2]];
+    const clutter = this.navigation.source?.clutter ?? null;
+    let avoid: NavContext['avoid'];
+    if (grid && clutter) {
+      if (this.furniture?.grid !== grid || this.furniture.clutter !== clutter) {
+        this.furniture = { grid, clutter, cells: new Int8Array(grid.floor.length) };
+      }
+      const { cells } = this.furniture;
+      avoid = (k) => (cells[k] ||= clutter.covers(cellCentre(grid, k)) ? 1 : -1) > 0;
+    }
+    return { grid, unitsPerMeter, avoid, feet, yaw: pose.yaw };
+  }
+
+  /** Show a location and the way to it. Nothing moves until the visitor does. */
+  chooseDestination(id: string) {
+    this.pois.select(id);
+    this.navigator.choose(id);
+  }
+
+  /** What the floor map draws under the route: walkable strips and the scan's walls. */
+  mapData(): MapData | null {
+    const grid = this.navigation.grid;
+    const world = this.geometry.world;
+    if (!grid || !world) return null;
+    const samples = this.worldSamples();
+    if (this.map?.grid === grid && this.map.samples === samples) return this.map.data;
+    const t = navGridTriangles(grid);
+    const floor: MapData['floor'] = [];
+    const min: [number, number] = [Infinity, Infinity];
+    const max: [number, number] = [-Infinity, -Infinity];
+    let height = 0;
+    for (let i = 0; i < t.length; i += 18) {
+      floor.push([t[i], t[i + 2], t[i + 6], t[i + 8]]);
+      min[0] = Math.min(min[0], t[i]);
+      min[1] = Math.min(min[1], t[i + 2]);
+      max[0] = Math.max(max[0], t[i + 6]);
+      max[1] = Math.max(max[1], t[i + 8]);
+      height += t[i + 1];
+    }
+    if (!floor.length) return null;
+    height /= floor.length;
+    const walls: number[] = [];
+    const low = height + world.unitsPerMeter * 0.5, high = height + world.unitsPerMeter * 2;
+    for (let i = 0; samples && i < samples.length; i += 3) {
+      if (samples[i + 1] < low || samples[i + 1] > high) continue;
+      const x = samples[i], z = samples[i + 2];
+      if (x >= min[0] && x <= max[0] && z >= min[1] && z <= max[1]) walls.push(x, z);
+    }
+    const frame = this.snapshot.orientation ? orientationQuat(this.snapshot.orientation) : null;
+    const labels = frame
+      ? (this.library?.rooms ?? []).map((room) => {
+          const [x, , z] = rotatePoints(new Float32Array([room.position.x, room.position.y, 0]), frame);
+          return { name: room.name, x, z };
+        })
+      : [];
+    const data = { floor, min, max, walls: new Float32Array(walls), labels };
+    this.map = { grid, samples, data };
+    return data;
+  }
+
+  /** Turn toward a location and open its details. The visitor does not move. */
+  locatePoi(id: string) {
+    const poi = this.snapshot.pois.find((p) => p.id === id) ?? this.pois.get().pois.find((p) => p.id === id);
+    if (!poi) return;
+    this.pois.select(id);
+    this.navigation.stop();
+    if (this.camera.mode !== 'look') this.setMode('look');
+    const eye = this.walkPose().position;
+    const d = poi.position.map((v, i) => v - eye[i]);
+    this.camera.aim((Math.atan2(-d[0], -d[2]) * 180) / Math.PI, (Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180) / Math.PI);
   }
 
   goToPoi(id: string) {
     const poi = this.snapshot.pois.find((p) => p.id === id);
     if (!poi) return;
+    if (!this.geometry.world && this.library) {
+      // no floor data: turn toward it
+      if (this.camera.mode !== 'look') this.setMode('look');
+      const eye = this.camera.getPose().position;
+      const d = poi.position.map((v, i) => v - eye[i]);
+      this.camera.aim((Math.atan2(-d[0], -d[2]) * 180) / Math.PI, (Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180) / Math.PI);
+      return;
+    }
     if (this.camera.mode !== 'look') this.setMode('look');
     const destination = poi.destination ?? { position: poi.position };
-    this.report(this.navigation.travelTo(destination.position, destination.yaw ?? null));
+    // a location may be marked on an object or a wall: walk to the floor below it
+    const world = this.geometry.world!;
+    const [x, y, z] = destination.position;
+    const floor = categoryIndex('floor');
+    const below = world?.bvh.raycast([x, y + world.unitsPerMeter * 0.3, z], [0, -1, 0], Infinity, (t) => world.categoryOf(t) === floor);
+    this.report(this.navigation.travelTo(below ? below.point : destination.position, destination.yaw ?? null, 20));
   }
 
   /** The configured or derived start view. */
   private startPose(): CameraPose {
+    if (this.library) return this.libraryStart ?? this.layout!.start;
     return readSavedView(this.prepared!.file)?.start ?? this.layout!.start;
   }
 
@@ -558,6 +877,7 @@ export class ViewerSession {
     const hadGeometry = !!this.geometry.world;
     if (hadGeometry) this.removeGeometry(false);
     this.applyOrientation(orientation);
+    this.applyFileCrop(this.snapshot.crop, orientation);
     this.camera.jumpTo(this.layout!.start);
     this.set({
       orientation,
@@ -590,13 +910,15 @@ export class ViewerSession {
   }
 
   private geometryChanged() {
-    this.navigation.setWorld(this.geometry.world);
+    this.navigation.setWorld(this.geometry.world, this.geometry.state?.source === 'library');
     this.refreshOverlay();
     this.frameRoom();
     this.updateCrop();
+    this.markers?.set(null);
     const target = this.camera.mode === 'look' ? this.camera.getTargetPose() : (this.lastWalkPose ?? this.startPose());
     const walking = this.camera.mode === 'look' ? this.geometry.engage(target) : false;
-    this.set({ geometry: this.geometry.state, walking, cut: this.snapshot.cut + 1 });
+    this.set({ geometry: this.geometry.state, agent: { ...this.geometry.agent }, walking, cut: this.snapshot.cut + 1 });
+    this.placeMarkers();
   }
 
   private refreshOverlay() {
@@ -605,15 +927,19 @@ export class ViewerSession {
       mesh: this.geometry.world?.mesh ?? null,
       showCollision,
       walkable: showWalkable && this.navigation.grid ? navGridTriangles(this.navigation.grid) : null,
-      path: this.snapshot.showPath ? this.path : null,
     });
   }
 
   applyPlan(plan: FloorPlan) {
     try {
+      const from = this.walkPose().position;
       this.geometry.setPlan({ ...plan, orientation: this.snapshot.orientation ?? undefined });
       this.persistPlan();
       this.geometryChanged();
+      const to = this.camera.getTargetPose().position;
+      if (this.snapshot.walking && Math.hypot(to[0] - from[0], to[2] - from[2]) > this.geometry.world!.radius) {
+        this.set({ notice: 'You were standing outside the walkable part of this plan, so you were moved to the nearest spot inside it.' });
+      }
     } catch (err) {
       this.set({ notice: message(err) });
     }
@@ -644,6 +970,7 @@ export class ViewerSession {
   removeGeometry(forget = true) {
     this.navigation.setWorld(null);
     this.geometry.clear();
+    this.markers?.set(null);
     if (forget) this.persistPlan();
     this.refreshOverlay();
     this.set({ geometry: null, walking: false });
@@ -661,7 +988,7 @@ export class ViewerSession {
     }
   }
 
-  setDisplay(patch: Partial<Pick<Snapshot, 'showCollision' | 'showWalkable' | 'showPath'>>) {
+  setDisplay(patch: Partial<Pick<Snapshot, 'showCollision' | 'showWalkable'>>) {
     this.set(patch);
     this.refreshOverlay();
   }
@@ -680,8 +1007,28 @@ export class ViewerSession {
 
   /** Splat positions in world space, for the floor-plan editor. */
   worldSamples(): Float32Array | null {
-    if (!this.samples || !this.snapshot.orientation) return null;
-    return rotatePoints(this.samples, orientationQuat(this.snapshot.orientation));
+    const { samples } = this;
+    const up = this.snapshot.orientation;
+    if (!samples || !up) return null;
+    if (this.rotated?.from !== samples || this.rotated.up !== up) {
+      this.rotated = { from: samples, up, points: rotatePoints(samples, orientationQuat(up)) };
+    }
+    return this.rotated.points;
+  }
+
+  /** Where the visitor stands: the camera in the walkthrough, else where it will return to. */
+  walkPose(): CameraPose {
+    if (this.camera.mode === 'look') return this.camera.getTargetPose();
+    return this.lastWalkPose ?? this.startPose();
+  }
+
+  /** Heights and scale a new floor plan should start from. */
+  planDefaults() {
+    const eye = this.walkPose().position;
+    const world = this.geometry.world;
+    const hit = world?.bvh.raycast(eye, [0, -1, 0], Infinity, (t) => world.categoryOf(t) === categoryIndex('floor'));
+    const known = world && hit ? { floorY: hit.point[1], unitsPerMeter: world.unitsPerMeter } : null;
+    return planLevels(this.levelEstimate(), eye, this.geometry.agent.eyeHeight, known);
   }
 
   levelEstimate(): LevelEstimate | null {

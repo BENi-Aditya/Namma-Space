@@ -18,7 +18,8 @@ KEYS = ('splat', 'pointcloud', 'stl', 'ply_mesh', 'obj')
 CHUNK_SIZE = 40 * 1024 * 1024
 
 def references(data):
-    paths = sorted({model[key] for model in data['models'] for key in KEYS if model.get(key)})
+    # models uploaded through the backend stay on the backend
+    paths = sorted({model[key] for model in data['models'] if model.get('hosted') != 'backend' for key in KEYS if model.get(key)})
     for path in paths:
         if not path.startswith('models/') or '..' in Path(path).parts or Path(path).is_absolute():
             raise ValueError(f'Unsafe model asset: {path}')
