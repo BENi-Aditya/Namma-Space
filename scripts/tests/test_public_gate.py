@@ -14,7 +14,7 @@ class PublicGate(unittest.TestCase):
             self.assertTrue(public_gate.public_path(path), path)
 
     def test_everything_else_is_refused(self):
-        for path in ['/admin.html', '/admin', '/editor.html', '/api/status', '/api/log/x', '/models.json.backup',
+        for path in ['/admin.html', '/admin', '/automation/render.py', '/api/status', '/api/log/x', '/models.json.backup',
                      '/spatial/a/runs/1/log.txt', '/viewer.html.bak-before-perf', '/models/', '/models.lock',
                      '/models/../admin.html', '/models/%2e%2e/admin.html', '/models/..%5cadmin.html',
                      '//admin.html', '/pois/.secret', '/namma-space-project/.work/public.json']:

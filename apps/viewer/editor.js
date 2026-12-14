@@ -15,7 +15,34 @@ let review = blank(), maps = null, tool = 'select', view = null, timer = 0;
 
 function blank() { return { accept: {}, rejectedObstacles: [], walkableEdits: { add: [], remove: [] }, roomNames: {} }; }
 function say(text, bad) { const m = $('#message'); m.textContent = text || ''; m.className = text ? 'notice' + (bad ? ' error' : '') : ''; }
+// Without the local server (the published site) the same Python runs in this browser.
+let worker = null, waiting = new Map(), calls = 0;
+const SETUP = () => `namma.spatial:${modelId}`;
+const mine = () => { try { return JSON.parse(localStorage.getItem(SETUP())); } catch { return null; } };
+function local(action, body) {
+  if (!worker) {
+    worker = new Worker('automation-worker.js');
+    worker.onmessage = ({ data }) => {
+      if (data.progress) { $('#state').textContent = 'Working'; say(data.progress); return; }
+      const call = waiting.get(data.id); waiting.delete(data.id);
+      if (data.error) call.reject(new Error(data.error)); else call.resolve(data.result);
+    };
+    worker.onerror = () => { for (const call of waiting.values()) call.reject(new Error('Automate stopped: this device may not have enough memory.')); waiting.clear(); worker = null; };
+  }
+  return new Promise((resolve, reject) => { waiting.set(++calls, { resolve, reject }); worker.postMessage({ id: calls, action, body: { modelId, ...body } }); })
+    .then(out => {
+      if (action === 'approve' || action === 'rollback') {
+        if (out.setup) localStorage.setItem(SETUP(), JSON.stringify(out.setup)); else localStorage.removeItem(SETUP());
+      }
+      if (action === 'start') say('');
+      return out;
+    });
+}
 async function api(path, body) {
+  if (!token) {
+    const [action, query] = path.split('?');
+    return local(action, body || Object.fromEntries([...new URLSearchParams(query)].map(([k, v]) => [{ run: 'runId', model: 'modelId' }[k] || k, v])));
+  }
   const r = await fetch('/api/automation/' + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Namma-Token': token }, body: JSON.stringify({ modelId, ...body }) } : { cache: 'no-store' });
   const out = await r.json().catch(() => null);
   if (!r.ok || !out) throw new Error(out?.error || `The server answered ${r.status}. Restart start-viewer and reload.`);
@@ -58,6 +85,7 @@ async function locations() {
 }
 
 async function activeGrid() {
+  if (!token && mine()) return mine().boundary;
   const active = data?.active;
   const path = active?.boundary || model.boundaryConfig;
   return path ? json(path) : null;
@@ -140,6 +168,14 @@ function renderHistory() {
   const root = $('#history');
   const item = (label, active, version) => el('div', { className: 'row', style: 'margin:6px 0' }, el('span', { textContent: label, style: 'flex:1;font-size:12px' }),
     active ? el('span', { className: 'tag', textContent: 'active' }) : el('button', { className: 'small', textContent: 'Use this', onclick: () => rollback(version) }));
+  const saved = !token && mine();
+  if (saved && !listing.versions.some(v => v.version === saved.version)) {
+    // approved in an earlier visit: it is applied in this browser until removed
+    root.replaceChildren(el('div', { className: 'row', style: 'margin:6px 0' }, el('span', { textContent: 'Your saved setup (this browser)', style: 'flex:1;font-size:12px' }), el('span', { className: 'tag', textContent: 'active' })),
+      el('button', { className: 'small', textContent: 'Remove it and use the published setup', onclick: () => { localStorage.removeItem(SETUP()); say('The viewer now uses the published setup.'); renderHistory(); } }),
+      ...listing.versions.map(v => item(`Version ${v.version} · ${v.created}`, false, v.version)));
+    return;
+  }
   root.replaceChildren(item('Built-in setup (original)', listing.active === null || listing.active === undefined, null),
     ...listing.versions.map(v => item(`Version ${v.version} · ${v.created}${v.walkable_m2 ? ` · ${v.walkable_m2} m² walkable` : ''}${v.walkable_m2 < 5 ? ' (unusable)' : ''}`, listing.active === v.version, v.version)));
 }
@@ -300,8 +336,8 @@ for (const c of document.querySelectorAll('[data-layer]')) c.onchange = draw;
 (async () => {
   try {
     const status = await json('/api/status');
-    if (!status?.token) throw new Error('The Model Editor needs the local server: run start-viewer and open it from there.');
-    token = status.token;
+    token = status?.token || null;
+    if (!token) $('.intro p').textContent += ' Here it runs in your browser: results are saved in this browser only, and the first run downloads the whole model.';
     const manifest = await json('models.json');
     model = manifest?.models.find(m => m.id === modelId);
     if (!model) throw new Error('Unknown model. Open the editor from the model library.');

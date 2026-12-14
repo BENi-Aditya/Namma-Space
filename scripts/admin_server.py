@@ -412,6 +412,9 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
     def translate_path(self, path):
         clean_path = urlparse(path).path
+        code = re.fullmatch(r'/automation/(__init__|analysis|pipeline|store)\.py', clean_path)
+        if code:  # served from the source, so there is only one copy of it
+            return str(ROOT / 'scripts/automation' / f'{code[1]}.py')
         if clean_path.startswith('/models/'):
             resolved = resolve_asset_path(APP, clean_path.lstrip('/'))
             if resolved.is_file():

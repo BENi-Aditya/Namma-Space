@@ -29,13 +29,17 @@ def package(destination):
         if not asset.startswith('models/') or '..' in Path(asset).parts or not source_asset.is_file():
             raise ValueError(f'Missing or unsafe asset: {asset}')
     destination.mkdir(parents=True)
-    for name in ['index.html', 'viewer.html', 'studio.css', 'gallery.js', 'models.json', 'backend.json', 'THIRD_PARTY_NOTICES.md']:
+    for name in ['index.html', 'viewer.html', 'editor.html', 'editor.js', 'automation-worker.js', 'studio.css', 'gallery.js', 'models.json', 'backend.json', 'THIRD_PARTY_NOTICES.md']:
         shutil.copy2(source / name, destination / name)
     for folder in ['viewer-assets', 'vendor']:
         shutil.copytree(source / folder, destination / folder, symlinks=False)
     for folder in ['boundaries', 'pois']:
         if (source / folder).is_dir():
             shutil.copytree(source / folder, destination / folder, symlinks=False)
+    # the analysis code, for Automate in the visitor's browser
+    (destination / 'automation').mkdir()
+    for name in ['__init__', 'analysis', 'pipeline', 'store']:
+        shutil.copy2(ROOT / 'scripts/automation' / f'{name}.py', destination / 'automation' / f'{name}.py')
     # only approved spatial setups are published, never the working runs
     if (source / 'spatial').is_dir():
         shutil.copytree(source / 'spatial', destination / 'spatial', symlinks=False, ignore=shutil.ignore_patterns('runs'))

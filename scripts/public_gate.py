@@ -20,7 +20,8 @@ from admin_server import Handler, ROOT
 SETTINGS = ROOT / 'namma-space-project/.work/public.json'
 SECRET = secrets.token_bytes(32)  # a restart signs everyone out
 SESSION_HOURS = 12
-FILES = {'/backend.json', '/', '/index.html', '/viewer.html', '/gallery.js', '/studio.css', '/models.json', '/favicon.ico'}
+FILES = {'/editor.html', '/editor.js', '/automation-worker.js', '/automation/__init__.py', '/automation/analysis.py',
+         '/automation/pipeline.py', '/automation/store.py', '/backend.json', '/', '/index.html', '/viewer.html', '/gallery.js', '/studio.css', '/models.json', '/favicon.ico'}
 FOLDERS = ('/viewer-assets/', '/vendor/', '/models/', '/boundaries/', '/pois/', '/spatial/')
 ATTEMPTS = []
 LOCK = threading.Lock()
@@ -108,7 +109,7 @@ class PublicHandler(Handler):
         path = urlparse(self.path).path
         if path.startswith('/api/'):
             return self.answer({'error': 'Sign in first.'}, 401)
-        if path in ('/admin', '/admin.html', '/editor.html'):
+        if path in ('/admin', '/admin.html'):
             return self.redirect('/login')
         self.send_error(404)
 

@@ -65,8 +65,15 @@ export async function loadScene(model: ModelEntry, signal?: AbortSignal): Promis
   const approved = await fetch(`spatial/${encodeURIComponent(model.id)}/approved.json`, { cache: 'no-store', signal })
     .then((r) => (r.ok ? (r.json() as Promise<ApprovedSetup>) : null))
     .catch(() => null);
+  // approved in this browser by Automate on a site with no server
+  let mine: { boundary?: BoundaryGrid; rooms?: LibraryScene['rooms'] } | null = null;
+  try {
+    mine = JSON.parse(localStorage.getItem(`namma.spatial:${model.id}`) ?? 'null');
+  } catch {
+    // unreadable or unavailable: use what is published
+  }
   const [grid, locations, saved] = await Promise.all([
-    optional<BoundaryGrid>(approved?.boundary ?? model.boundaryConfig),
+    mine?.boundary ? Promise.resolve(mine.boundary) : optional<BoundaryGrid>(approved?.boundary ?? model.boundaryConfig),
     optional<PoiConfig>(model.poiConfig),
     savedPois(model.id, signal).catch((err) => {
       console.warn('Could not load the saved locations:', err);
@@ -78,7 +85,7 @@ export async function loadScene(model: ModelEntry, signal?: AbortSignal): Promis
     model,
     saved,
     savedError,
-    rooms: approved?.rooms,
+    rooms: mine?.rooms ?? approved?.rooms,
     geometry: grid ? { ...geometryFromGrid(model, grid), name: `${model.name} walkable area`, stepped: !!grid.heights, bodyRadius: grid.bodyRadius } : null,
     pois: locations ? poisOf(model, locations) : [],
     navGraph: locations?.navGraph ?? null,
