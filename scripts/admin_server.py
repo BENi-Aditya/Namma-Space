@@ -490,7 +490,9 @@ class Handler(SimpleHTTPRequestHandler):
                     probe=subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=codec_type:format=duration','-of','json',str(path)],capture_output=True,text=True,timeout=30,env=environment())
                     info=json.loads(probe.stdout or '{}')
                     if probe.returncode or not info.get('streams'): raise ValueError('File has no readable video stream')
-                    if float(info.get('format',{}).get('duration') or 0) < 5: raise ValueError('The video is too short: record at least 5 seconds, ideally 30 or more.')
+                    # some containers report no length; only a known short one is refused
+                    duration=info.get('format',{}).get('duration')
+                    if duration not in (None,'N/A') and float(duration) < 5: raise ValueError('The video is too short: record at least 5 seconds, ideally 30 or more.')
                 except Exception:
                     path.unlink(missing_ok=True);raise
                 name=query.get('name',[Path(query.get('filename',['New model'])[0]).stem])[0].strip()[:100] or 'New model'
