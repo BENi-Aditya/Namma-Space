@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import type { ViewerSession } from '../engine/ViewerSession';
 import type { LiveSession, LiveSnapshot } from '../live/LiveSession';
 import type { Manoeuvre } from '../live/instructions';
+import { LiveMap } from './LiveMap';
 
 const ARROW: Record<Manoeuvre, number> = {
   start: 0,
@@ -50,22 +51,23 @@ function Setup({ session, live, s }: { session: ViewerSession; live: LiveSession
   const pois = session.getSnapshot().pois.filter((p) => !p.hidden);
   const sorted = [...pois].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const ok = s.support.state === 'ok';
-  const ready = !!s.destinationId && !s.error;
+  const ready = !!s.destinationId && !!s.start && !s.error;
   return (
     <section className="ns-live-card" aria-label="Live 3D Navigation">
       <header>
         <strong>Live 3D Navigation</strong>
         <button aria-label="Close" onClick={() => live.close()}>×</button>
       </header>
-      <label>
-        <span>1. Where are you standing?</span>
-        <select value={s.startId} onChange={(e) => live.setStart(e.target.value)}>
-          <option value="here">Where I am now in the model</option>
+      <div className="ns-live-where">
+        <span>1. Where are you standing? Tap the map.</span>
+        <LiveMap session={session} s={s} onPick={([x, z]) => live.setStartAt([x, 0, z])} />
+        <select aria-label="Or choose a named place" value={s.startId === 'map' ? '' : s.startId} onChange={(e) => e.target.value && live.setStart(e.target.value)}>
+          <option value="">{s.start ? 'Your spot is marked on the map' : 'Or choose a named place'}</option>
           {sorted.map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
         </select>
-      </label>
+      </div>
       <label>
         <span>2. Where do you want to go?</span>
         <select value={s.destinationId ?? ''} onChange={(e) => live.setDestination(e.target.value)}>
@@ -125,7 +127,7 @@ function Align({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
         <p>Starting… allow the camera if your browser asks.</p>
       ) : (
         <ol className="ns-live-steps">
-          <li>Stand exactly on <strong>{s.startName === 'Where I am now' ? 'your chosen start spot' : s.startName}</strong>.</li>
+          <li>Stand exactly on <strong>{s.startId === 'map' ? 'the spot you marked on the map' : s.startName}</strong>.</li>
           <li>Hold the phone upright and face {s.facing || 'along the route'}. The picture shows that view.</li>
           <li>Tap <strong>Set start here</strong>. Then walk.</li>
         </ol>

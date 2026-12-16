@@ -37,6 +37,7 @@ function setup(unit = 1) {
     navigator,
     currentFeet: () => feet,
     floorAt: () => null,
+    snap: (p) => p,
     setView: (eye, yaw, pitch, f) => {
       feet = f;
       views.push({ eye, yaw, pitch });

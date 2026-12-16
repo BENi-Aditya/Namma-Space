@@ -52,7 +52,13 @@ export async function checkSupport(): Promise<Support> {
   if (typeof window === 'undefined' || !window.isSecureContext) return { state: 'insecure', message: 'Live navigation needs a secure (HTTPS) page.' };
   const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
   if (!xr) {
-    return { state: 'no-api', message: 'This browser has no WebXR. Open this page in Google Chrome on an Android phone that supports ARCore.' };
+    const apple = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent ?? '');
+    return {
+      state: 'no-api',
+      message: apple
+        ? 'iPhones and iPads cannot do AR tracking in any browser (Chrome on iPhone uses Safari\u2019s engine). Open this page in Google Chrome on an Android phone that supports ARCore.'
+        : 'This browser has no WebXR. Open this page in Google Chrome on an Android phone that supports ARCore.',
+    };
   }
   try {
     if (!(await xr.isSessionSupported('immersive-ar'))) {

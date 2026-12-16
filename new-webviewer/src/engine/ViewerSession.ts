@@ -26,7 +26,7 @@ import { navGridTriangles } from '../navigation/navgrid';
 import { parsePois, type Poi } from '../navigation/poi';
 import { PoiController } from '../pois/controller';
 import { Navigator, type NavContext } from '../navigation/navigator';
-import { cellCentre, type NavGrid } from '../navigation/navgrid';
+import { cellAt, cellCentre, isWalkable, nearestWalkable, type NavGrid } from '../navigation/navgrid';
 import { toRecord, type PoiRecord } from '../pois/model';
 import { browserStore, serverStore } from '../pois/store';
 import { PoiLayer } from '../overlay/PoiLayer';
@@ -788,6 +788,14 @@ export class ViewerSession {
         const world = this.geometry.world;
         const y = world?.groundBelow(p[0], p[1] + world.stepHeight * 3, p[2], world.stepHeight * 6);
         return world && y !== null && y !== undefined ? [p[0], y, p[2]] : null;
+      },
+      snap: (p) => {
+        const grid = this.navigation.grid;
+        const world = this.geometry.world;
+        if (!grid || !world) return null;
+        let cell = cellAt(grid, p[0], p[2]);
+        if (!isWalkable(grid, cell)) cell = nearestWalkable(grid, p[0], p[2], world.unitsPerMeter * 3);
+        return cell >= 0 ? [...cellCentre(grid, cell)] as Vec3Tuple : null;
       },
       setView: (eye, yaw, pitch, feet, fov) => {
         this.liveFeet = feet;

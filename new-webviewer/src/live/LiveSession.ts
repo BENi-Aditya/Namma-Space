@@ -24,6 +24,8 @@ export interface LiveHost {
   currentFeet(): Vec3Tuple;
   /** The walkable floor at a point, or null. */
   floorAt(point: Vec3Tuple): Vec3Tuple | null;
+  /** The nearest spot a person can stand, within a few metres of a point, or null. */
+  snap(point: Vec3Tuple): Vec3Tuple | null;
   /** Put the viewer's camera at an eye pose; `feet` is where guidance counts the visitor to be. */
   setView(eye: Vec3Tuple, yaw: number, pitch: number, feet: Vec3Tuple, fov?: number): void;
   /** Free the camera from the mouse, keys and collision while live; and give it back. */
@@ -54,8 +56,12 @@ export interface LiveSnapshot {
   phase: LivePhase;
   mode: 'webxr' | 'simulated' | null;
   support: Support;
-  startId: string | 'here';
+  startId: string | 'here' | 'map';
   startName: string;
+  /** Where the user starts (floor point), the way they must face, and the planned route, for the map. */
+  start: Vec3Tuple | null;
+  facingYaw: number;
+  path: Vec3Tuple[];
   destinationId: string | null;
   destinationName: string;
   error: string | null;
@@ -94,8 +100,11 @@ const INITIAL: LiveSnapshot = {
   phase: 'off',
   mode: null,
   support: NO_SUPPORT,
-  startId: 'here',
-  startName: 'Where I am now',
+  startId: 'map',
+  startName: 'Your chosen spot',
+  start: null,
+  facingYaw: 0,
+  path: [],
   destinationId: null,
   destinationName: '',
   error: null,
@@ -133,6 +142,7 @@ export class LiveSession {
   private jumps = 0;
   private feet: Vec3Tuple | null = null;
   private startFeet: Vec3Tuple = [0, 0, 0];
+  private hasStart = false;
   private facingYaw = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
   private planCount = -1;
@@ -176,9 +186,9 @@ export class LiveSession {
     if (this.active || !this.host.ready()) return;
     this.host.beginLive();
     const unit = this.host.unitsPerMeter();
-    this.set({ ...INITIAL, phase: 'setup', unitsPerMeter: unit, support: NO_SUPPORT, startId: 'here', startName: 'Where I am now' });
-    const here = this.host.currentFeet();
-    this.startFeet = here;
+    this.set({ ...INITIAL, phase: 'setup', unitsPerMeter: unit, support: NO_SUPPORT });
+    this.startFeet = this.host.currentFeet();
+    this.hasStart = false;
     const dest = destinationId ?? this.host.navigator.get().destination;
     if (dest) this.setDestination(dest);
     const support = await checkSupport();
@@ -189,11 +199,29 @@ export class LiveSession {
     if (this.snapshot.phase !== 'setup') return;
     const poi = id === 'here' ? null : this.host.pois().find((p) => p.id === id);
     if (id !== 'here' && !poi) return;
-    this.set({ startId: id, startName: poi ? poi.name : 'Where I am now', error: null });
-    if (poi) {
-      const at = poi.destination?.position ?? poi.position;
-      this.startFeet = this.host.floorAt(at) ?? [at[0], at[1], at[2]];
-    } else this.startFeet = this.host.currentFeet();
+    const at = poi ? (poi.destination?.position ?? poi.position) : this.host.currentFeet();
+    const spot = this.host.snap(at);
+    if (!spot) {
+      this.set({ startId: id, startName: poi ? poi.name : 'Where I am now', error: 'That place is not on the walkable floor. Tap the map where you are standing instead.' });
+      return;
+    }
+    this.startFeet = spot;
+    this.hasStart = true;
+    this.set({ startId: id, startName: poi ? poi.name : 'Where I am now', start: spot, error: null });
+    this.preview();
+  }
+
+  /** The user tapped the map where they are standing. */
+  setStartAt(point: Vec3Tuple) {
+    if (this.snapshot.phase !== 'setup') return;
+    const spot = this.host.snap(point);
+    if (!spot) {
+      this.set({ error: 'Tap the grey walkable floor on the map, where you are standing.' });
+      return;
+    }
+    this.startFeet = spot;
+    this.hasStart = true;
+    this.set({ startId: 'map', startName: 'Your chosen spot', start: spot, error: null });
     this.preview();
   }
 
@@ -209,7 +237,7 @@ export class LiveSession {
   /** Show the twin from the start spot, looking along the first leg of the route. */
   private preview() {
     const { destinationId } = this.snapshot;
-    if (!destinationId) return;
+    if (!destinationId || !this.hasStart) return;
     const unit = this.host.unitsPerMeter();
     const nav = this.host.navigator;
     nav.offRoute = 0.6;
@@ -221,7 +249,7 @@ export class LiveSession {
     const path = nav.plannedPath;
     if (state.status === 'failed' || path.length < 2) {
       this.host.route.clear();
-      this.set({ error: state.message ?? 'No route from there to that destination.', routeMetres: 0, instructions: [], facing: '' });
+      this.set({ error: state.message ?? 'No route from there to that destination.', routeMetres: 0, instructions: [], facing: '', path: [] });
       return;
     }
     this.path = path;
@@ -250,6 +278,8 @@ export class LiveSession {
     const metres = state.metres;
     this.set({
       error: null,
+      path,
+      facingYaw: this.facingYaw,
       routeMetres: metres,
       instructions: steps,
       facing: first ? `towards ${first.label}, the first waypoint on the route` : `towards ${this.snapshot.destinationName}`,
@@ -269,7 +299,7 @@ export class LiveSession {
    */
   begin(mode: 'webxr' | 'simulated') {
     const s = this.snapshot;
-    if (s.phase !== 'setup' || !s.destinationId) return;
+    if (s.phase !== 'setup' || !s.destinationId || !this.hasStart) return;
     if (s.error) return;
     const overlay = this.host.overlay();
     if (mode === 'webxr' && (!overlay || s.support.state !== 'ok')) {

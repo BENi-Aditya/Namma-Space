@@ -615,7 +615,46 @@
         0,
         1
       ]
+    },
+    {
+      "id": "img-2685-1bdfe2",
+      "name": "IMG_2685",
+      "method": "splatfacto",
+      "timestamp": "2026-12-17",
+      "defaultAsset": "gaussian",
+      "splat": "models/img-2685-1bdfe2/splat.ply",
+      "units": "uncalibrated reconstruction units",
+      "hosted": "backend",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "viewState": {
+        "camera": {
+          "position": [
+            0.4996,
+            -3.18163,
+            0.0399
+          ],
+          "quaternion": [
+            -0.510285,
+            -0.443581,
+            -0.489682,
+            -0.550506
+          ],
+          "target": [
+            0.20316,
+            -3.14341,
+            0.0142
+          ],
+          "fov": 50,
+          "near": 0.01,
+          "far": 1000,
+          "zoom": 1
+        }
+      }
     }
   ],
-  "latest": "auditorium-img-3295-ef4c45"
+  "latest": "img-2685-1bdfe2"
 }
