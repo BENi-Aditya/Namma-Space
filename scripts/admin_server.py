@@ -16,7 +16,7 @@ PROCESS = None
 JOBS = []
 MAX_VIDEO = 3*1024**3
 HISTORY = []
-PRESETS = {'preview': 1000, 'balanced': 7000, 'quality': 15000}
+PRESETS = {'preview': 1000, 'balanced': 7000, 'quality': 50000}
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
 
 def save(job):
@@ -541,18 +541,20 @@ class Handler(SimpleHTTPRequestHandler):
                     job=next(j for j in JOBS if j['id']==body['id'])
                     if job['state'] not in ['failed','cancelled','interrupted']: raise ValueError('Only a stopped run can be retried')
                     if not Path(job['video']).is_file(): raise ValueError('The uploaded video is no longer here: upload it again.')
-                    alive=None
+                    alive=None;unstarted=False
                     if 'remote' in job:
                         import remote_gpu
                         try:
                             found=remote_gpu.status(remote_gpu.config(), job, 0)
                             # still running or already finished there: reconnect, do not train again
                             if found[0] and (found[0]['state']=='done' or (found[0]['state']=='running' and found[3])): alive=found[0]
+                            # it never began there: keep the folder, so the uploaded video is not sent again
+                            unstarted=not found[0] and not found[3]
                         except (remote_gpu.Unreachable, RuntimeError, ValueError):
                             pass
                     if alive:
                         job['remote'].update(started=True, offset=0)
-                    elif 'remote' in job:
+                    elif 'remote' in job and not unstarted:
                         attempt=job.get('attempt',1)+1
                         job.update(attempt=attempt,remote={'id':f"{job['model_id'].split('-r')[0]}-r{attempt}" if job['model_id'].startswith('capture-') else f"capture-{job['id'][:12]}-r{attempt}"})
                     for key in ['error','percent','step','gpu_job','finished','message']: job.pop(key,None)

@@ -13,6 +13,7 @@ import { PoiCard, PoiPanel, usePois } from './PoiPanel';
 import { PoiSearch } from './PoiSearch';
 import { SpatialPanel } from './SpatialPanel';
 import { LoadingScreen } from './LoadingScreen';
+import { LiveOverlay } from './LivePanel';
 import { SceneUploader } from './SceneUploader';
 import { SettingsPanel } from './SettingsPanel';
 import { ViewerToolbar } from './ViewerToolbar';
@@ -66,6 +67,12 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   useEffect(() => {
     if (draft?.picking && !draft.placed) surfaceRef.current?.focus();
   }, [draft?.picking, draft?.placed]);
+
+  // the element an AR session shows over the camera view: the picture and the controls together
+  useEffect(() => {
+    session.setLiveOverlay(rootRef.current);
+    return () => session.setLiveOverlay(null);
+  }, [session]);
 
   useEffect(() => {
     // development-only handle for debugging and browser tests
@@ -199,6 +206,9 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
                   ))}
               </select>
             )}
+            {ready && snapshot.geometry && (
+              <button className="ns-live-open" onClick={() => void session.live.open()}>Live 3D Navigation</button>
+            )}
           </>
         ) : library ? (
           <>
@@ -208,6 +218,9 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
             </select>
+            {ready && snapshot.geometry && (
+              <button className="ns-live-open" onClick={() => void session.live.open()}>Live 3D Navigation</button>
+            )}
           </>
         ) : (
           snapshot.info && <span title={snapshot.info.name}>{snapshot.info.name}</span>
@@ -268,6 +281,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
         />
       )}
       {ready && planView && <PlanEditor session={session} view={planView} onClose={() => setPlanView(null)} />}
+      <LiveOverlay session={session} />
       {snapshot.cut > 0 && <div key={snapshot.cut} className="ns-fade" />}
       {snapshot.notice && (
         <div className="ns-notice" role="status">

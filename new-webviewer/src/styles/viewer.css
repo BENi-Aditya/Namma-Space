@@ -268,3 +268,77 @@
 .ns-view .ns-brand select.ns-places option { color: #eef0f3; background: #171a21; font-weight: 400; }
 
 @media (max-width: 600px) { .ns-automate { top: auto; bottom: 124px; } }
+
+/* Live 3D Navigation. The overlay is what an AR session shows over the camera view. */
+.ns-live-overlay { position: absolute; inset: 0; z-index: 8; pointer-events: none; font-size: 14px; }
+.ns-live-overlay[hidden] { display: none; }
+.ns-live-overlay > * { pointer-events: auto; }
+.ns-viewer:has(.ns-live-overlay:not([hidden])) .ns-surface { pointer-events: none; }
+.ns-viewer:has(.ns-live-overlay:not([hidden])) :is(.ns-map, .ns-nav, .ns-toolbar, .ns-poi-card, .ns-search, .ns-hint, .ns-notice, .ns-automate, .ns-places, .ns-live-open) { display: none !important; }
+.ns-live-open { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; background: #1456d6 !important; border-color: #3f86ff !important; color: #fff !important; }
+.ns-live-sim { position: absolute; top: 0; left: 0; right: 0; padding: 6px 10px; text-align: center; font-weight: 700; letter-spacing: 0.04em; font-size: 12px; background: #b45309; color: #fff; pointer-events: none; }
+.ns-live-card { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); width: min(430px, calc(100% - 24px)); max-height: calc(100% - 80px); overflow: auto; display: grid; gap: 10px; padding: 14px; background: rgba(14, 16, 22, 0.94); border: 1px solid var(--ns-line); border-radius: 16px; backdrop-filter: blur(14px); }
+.ns-live-card.ns-live-bottom { top: auto; bottom: 16px; }
+.ns-live-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ns-live-card label { display: grid; gap: 4px; }
+.ns-live-card label span { color: var(--ns-dim); font-size: 12px; }
+.ns-live-card select { font: inherit; color: var(--ns-text); background: #1b1f26; border: 1px solid var(--ns-line); border-radius: 8px; padding: 9px 10px; min-height: 44px; }
+.ns-live-card p, .ns-live-hud p { margin: 0; }
+.ns-live-route { color: #cfe0ff; }
+.ns-live-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--ns-text); }
+.ns-live-card .ns-live-steps { max-height: 120px; overflow: auto; font-size: 13px; color: var(--ns-dim); }
+.ns-live-card .ns-live-steps:is(ol) li strong { color: var(--ns-text); }
+.ns-live-error { color: #ff9aa9; }
+.ns-live-note { color: #9ec5ff; }
+.ns-live-support { font-size: 12px; color: var(--ns-dim); }
+.ns-live-support.ns-ok { color: #6fe3a5; }
+.ns-live-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ns-live-actions button, .ns-live-dock button { min-height: 44px; padding: 8px 14px; }
+.ns-live-actions button.ns-primary { flex: 1 1 auto; }
+.ns-live-q { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.ns-live-q-good { color: #6fe3a5; border-color: #35d07f66; background: #10442c88; }
+.ns-live-q-limited { color: #ffd37a; border-color: #ffb43a88; background: #4a350f88; }
+.ns-live-q-lost { color: #ff9aa9; border-color: #ff547088; background: #4a182288; }
+.ns-live-hud { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); width: min(460px, calc(100% - 20px)); display: grid; gap: 6px; padding: 10px 14px; background: #12315fee; border: 1px solid #2f80ff; border-radius: 16px; }
+.ns-live-hud.ns-live-arrived { background: #10442cee; border-color: #35d07f; }
+.ns-live-hud.ns-live-lost { background: #4a1822ee; border-color: #ff5470; }
+.ns-live-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #cfe0ff; }
+.ns-live-dest { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-live-main { display: flex; align-items: center; gap: 12px; }
+.ns-live-main > div { display: grid; }
+.ns-live-main strong { font-size: 18px; }
+.ns-live-main small, .ns-live-then { color: #cfe0ff; }
+.ns-live-main svg { flex: none; transition: transform 0.2s ease; }
+.ns-live-warn { color: #ffd37a; font-size: 13px; }
+.ns-live-scale { display: grid; gap: 6px; padding: 8px; border-radius: 10px; background: #0b1a33; font-size: 13px; }
+.ns-live-dock { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 8px; padding: 6px; border-radius: 16px; background: rgba(14, 16, 22, 0.9); border: 1px solid var(--ns-line); max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center; }
+.ns-live-pad { position: absolute; right: 12px; top: 38%; display: grid; grid-template-columns: repeat(3, 52px); gap: 6px; touch-action: none; }
+.ns-live-pad button { height: 52px; font-size: 20px; border-radius: 12px; background: rgba(14, 16, 22, 0.85); touch-action: none; user-select: none; }
+
+.ns-brand .ns-live-open { pointer-events: auto; font-size: 12px; padding: 7px 14px; border-radius: 999px; white-space: nowrap; cursor: pointer; }
+.ns-live-details summary { cursor: pointer; color: #9ec5ff; font-size: 13px; padding: 4px 0; }
+@media (max-width: 760px) {
+  .ns-view .ns-brand, .ns-brand { flex-wrap: wrap; row-gap: 8px; max-width: calc(100% - 24px); }
+  .ns-view .ns-brand { border-radius: 22px; }
+  .ns-brand .ns-live-open { flex: 1 1 100%; justify-content: center; }
+}
+
+/* Phones: everything inside the screen, readable over bright scenes, clear of the notch and the home bar */
+@media (max-width: 760px) {
+  .ns-viewer, .ns-view { --ns-glass: rgba(12, 14, 20, 0.88); --ns-line: rgba(255, 255, 255, 0.2); }
+  .ns-viewer .ns-brand, .ns-view .ns-brand { top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; width: auto; max-width: none; padding: 9px 12px; gap: 8px 10px; align-items: center; flex-wrap: wrap; border-radius: 18px; }
+  .ns-view .ns-brand .ns-title { flex: 1 1 0; min-width: 0; padding-left: 0; border-left: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ns-view .ns-brand select.ns-places { flex: 1 1 45%; max-width: none; margin: 0; padding: 9px 12px; font-size: 14px; }
+  .ns-brand .ns-live-open { flex: 1 1 45%; min-height: 40px; font-size: 14px; padding: 9px 12px; }
+  .ns-viewer .ns-toolbar { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4px); max-width: calc(100% - 16px); }
+  .ns-view .ns-toolbar button, .ns-viewer .ns-toolbar button { width: 46px; height: 46px; }
+  .ns-viewer .ns-toolbar svg { width: 22px; height: 22px; }
+  .ns-viewer .ns-map, .ns-view .ns-map { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); left: 10px; width: min(232px, calc(100% - 20px)); }
+  .ns-view .ns-map canvas { height: 200px; }
+  .ns-view .ns-poi-card, .ns-viewer .ns-poi-card { left: 10px; right: 10px; width: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 76px); max-height: 46%; overflow: auto; }
+  .ns-viewer .ns-panel { left: 10px; right: 10px; width: auto; max-height: 60%; overflow: auto; }
+  .ns-viewer .ns-nav { left: 10px; right: 10px; transform: none; max-width: none; top: calc(max(10px, env(safe-area-inset-top)) + 120px); }
+  .ns-viewer .ns-notice { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 136px); }
+  .ns-viewer button, .ns-viewer select { min-height: 40px; }
+  .ns-viewer .ns-map header button { min-height: 32px; }
+}

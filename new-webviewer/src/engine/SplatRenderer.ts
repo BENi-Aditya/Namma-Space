@@ -7,7 +7,7 @@
 import { createViewer, type QualityLevel, type ViewerHandle } from '@playcanvas/supersplat-viewer/viewer';
 import { defaultSettings } from '@playcanvas/supersplat-viewer/settings';
 import '@playcanvas/supersplat-viewer/viewer.css';
-import type { Entity, Quat } from 'playcanvas';
+import type { AppBase, Entity, Quat } from 'playcanvas';
 import { forwardOf, type CameraController } from '../camera/CameraController';
 import type { Vec3Tuple } from '../utils/math';
 import { applyRoomCrop, type FileCrop, type RoomCrop } from './roomCrop';
@@ -61,6 +61,7 @@ export class SplatRenderer {
   private clipCenter: Vec3Tuple = [0, 0, 0];
   private sceneScale = 1;
   private frames: number[] = [];
+  private lastUpdate = 0;
 
   private constructor(private options: SplatRendererOptions) {
     this.host.className = 'engine-host';
@@ -127,6 +128,7 @@ export class SplatRenderer {
   }
 
   private update(dt: number) {
+    this.lastUpdate = performance.now();
     const handle = this.handle;
     if (!handle || this.destroyed || handle.app.xr?.active) return;
 
@@ -156,6 +158,22 @@ export class SplatRenderer {
     const depth = f.reduce((sum, v, i) => sum + v * (this.clipCenter[i] - pose.position[i]), 0);
     camera.camera.nearClip = Math.min(Math.max(this.sceneScale * 0.004, 0.002), 0.2);
     camera.camera.farClip = Math.max(depth + this.clipRadius, this.sceneScale * 4);
+  }
+
+  /** The engine application, for drawing extra things into the same scene. */
+  get app(): AppBase | null {
+    return this.handle?.app ?? null;
+  }
+
+  /**
+   * Draw the next frame. While an AR session is open the browser may stop the page's own
+   * animation frames, so when they have stalled the engine's frame is run from here instead.
+   */
+  requestFrame() {
+    const app = this.handle?.app;
+    if (!app || this.destroyed) return;
+    app.renderNextFrame = true;
+    if (performance.now() - this.lastUpdate > 150) (app as unknown as { tick?: () => void }).tick?.();
   }
 
   /** The splat surface at a screen position (0..1 from the top left), or null for empty space. */

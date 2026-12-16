@@ -131,7 +131,7 @@ def _register_model(viewer, room, ply, method="splatfacto"):
     os.replace(temp, manifest)
 
 
-def run_pipeline(video, room, iterations, execute=False, method="splatfacto", device="cuda", viewer_port=None, num_frames_target=300, stage="all"):
+def run_pipeline(video, room, iterations, execute=False, method="splatfacto", device="cuda", viewer_port=None, num_frames_target=300, stage="all", careful=False):
     """`stage`: "prepare" extracts frames and solves cameras (no GPU needed); "train" continues from that."""
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,63}', room):
         raise ValueError('Room ID must contain only letters, digits, underscores or hyphens (max 64).')
@@ -144,7 +144,8 @@ def run_pipeline(video, room, iterations, execute=False, method="splatfacto", de
     training = WORK / f'training-{room}'
     export = VIEWER / 'models' / room
     manifest = json.loads((VIEWER / 'models.json').read_text(encoding='utf-8'))
-    fresh = [training, export] if stage == 'train' else [processed, training, export]
+    frames = WORK / f'frames-{room}'  # the sharp frames chosen from the video (careful mode)
+    fresh = [training, export] if stage == 'train' else [processed, training, export, *([frames] if careful else [])]
     if any(p.exists() for p in fresh) or any(m['id'] == room for m in manifest['models']):
         raise ValueError('Room already exists. Choose a new ID; existing data will never be deleted or overwritten.')
     
@@ -154,6 +155,8 @@ def run_pipeline(video, room, iterations, execute=False, method="splatfacto", de
         rel = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
         return rel.replace('\\', '/')
 
+    pipeline = ROOT / 'scripts/pipeline'
+    selection = frames / 'selection.json'
     commands = [
         ['ns-process-data', 'video', '--data', cli_path(video), '--output-dir', cli_path(processed),
          '--num-frames-target', str(target_frames), '--matching-method', 'sequential', '--no-gpu'],
@@ -161,12 +164,21 @@ def run_pipeline(video, room, iterations, execute=False, method="splatfacto", de
          '--experiment-name', room, '--max-num-iterations', str(iterations),
          '--machine.device-type', device, '--vis', 'tensorboard', '--logging.local-writer.max-log-size', '0'],
     ]
+    if careful:
+        # the documented fresh-reconstruction recipe (docs/fresh_instructions.md): keep only sharp frames that overlap
+        # their neighbours, solve cameras from those, and train with the tuned Splatfacto settings
+        commands[0] = ['ns-process-data', 'images', '--data', cli_path(frames / 'images'), '--output-dir', cli_path(processed),
+                       '--matching-method', 'sequential', '--no-gpu']
+        commands.insert(0, [sys.executable, '-u', str(pipeline / 'extract_selected_frames.py'), cli_path(video), cli_path(selection), cli_path(frames / 'images')])
+        commands.insert(0, [sys.executable, '-u', str(pipeline / 'select_frames_opencv.py'), cli_path(video), cli_path(selection)])
+        commands[3] += ['--pipeline.model.num-downscales', '2', '--pipeline.model.cull-alpha-thresh', '0.005',
+                        '--pipeline.model.densify-grad-thresh', '0.0002', '--pipeline.model.stop-split-at', str(int(iterations * 5 / 6)), 'colmap']
     if method == 'nerfacto':
-        commands[1] += ['--mixed-precision', 'False', '--pipeline.model.implementation', 'torch',
+        commands[-1] += ['--mixed-precision', 'False', '--pipeline.model.implementation', 'torch',
                         '--pipeline.datamanager.train-num-rays-per-batch', '2048']
     if viewer_port:
-        commands[1][commands[1].index('tensorboard')] = 'viewer+tensorboard'
-        commands[1] += ['--viewer.websocket-host', '127.0.0.1', '--viewer.websocket-port', str(viewer_port), '--viewer.quit-on-train-completion', 'True']
+        commands[-1][commands[-1].index('tensorboard')] = 'viewer+tensorboard'
+        commands[-1] += ['--viewer.websocket-host', '127.0.0.1', '--viewer.websocket-port', str(viewer_port), '--viewer.quit-on-train-completion', 'True']
     export_kind = 'gaussian-splat' if method == 'splatfacto' else 'pointcloud'
     for command in commands:
         print(shlex.join(command), flush=True)
@@ -174,6 +186,7 @@ def run_pipeline(video, room, iterations, execute=False, method="splatfacto", de
     if not execute:
         print('DRY RUN: no files created, no reconstruction or training started. Use --execute after reviewing device, iteration count and output paths.')
         return
+    train = commands[-1]
     needed = ['ns-process-data', 'ffmpeg', 'colmap'] if stage == 'prepare' else ['ns-train', 'ns-export'] if stage == 'train' else ['ns-process-data', 'ns-train', 'ns-export', 'ffmpeg', 'colmap']
     for executable in needed:
         if not shutil.which(executable):
@@ -198,13 +211,14 @@ def run_pipeline(video, room, iterations, execute=False, method="splatfacto", de
     try:
         if stage != 'train':
             print("NAMMA_STAGE processing", flush=True)
-            subprocess.run(commands[0], check=True, cwd=ROOT)
+            for command in commands[:-1]:
+                subprocess.run(command, check=True, cwd=ROOT)
         record['registered_frames'] = validate_poses(processed)
         if stage == 'prepare':
             record['state'] = 'cameras solved'
             return
         print("NAMMA_STAGE training", flush=True)
-        subprocess.run(commands[1], check=True, cwd=ROOT)
+        subprocess.run(train, check=True, cwd=ROOT)
         configs = list(training.rglob('config.yml'))
         if len(configs) != 1:
             raise ValueError(f'Expected exactly one config from this run; found {len(configs)}. Select manually; no export registered.')
@@ -254,11 +268,12 @@ def main():
     parser.add_argument('--viewer-port', type=int)
     parser.add_argument('--execute', action='store_true')
     parser.add_argument('--stage', choices=['all', 'prepare', 'train'], default='all')
+    parser.add_argument('--careful', action='store_true', help='sharp-frame selection and the tuned settings of docs/fresh_instructions.md')
     args = parser.parse_args()
     if args.iterations < 1:
         parser.error('iterations must be positive')
     try:
-        run_pipeline(args.video, args.room, args.iterations, args.execute, args.method, args.device, args.viewer_port, stage=args.stage)
+        run_pipeline(args.video, args.room, args.iterations, args.execute, args.method, args.device, args.viewer_port, stage=args.stage, careful=args.careful)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'Pipeline stopped: {error}\n')
 

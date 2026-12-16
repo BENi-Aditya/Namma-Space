@@ -4,7 +4,7 @@
 <main><div class="intro"><div><span class="eyebrow">Reconstruction / Control room</span><h1>From video to a space.</h1><p>Upload once. The finished model appears in the library by itself.</p></div><span class="tag" id="target">Connecting…</span></div>
 <div class="layout"><aside><section class="panel"><h2>New reconstruction</h2><p class="muted">One reconstruction runs at a time; further uploads join the queue.</p>
 <label>Model name<input id="name" placeholder="Living room" maxlength="100"></label>
-<label>Quality<select id="preset"><option value="preview">Preview · 1,000 steps (quick check)</option><option value="balanced" selected>Balanced · 7,000 steps</option><option value="quality">High · 15,000 steps</option></select></label>
+<label>Quality<select id="preset"><option value="preview">Preview · 1,000 steps (quick check)</option><option value="balanced" selected>Balanced · 7,000 steps</option><option value="quality">Best · 50,000 steps (sharp-frame selection, slowest)</option></select></label>
 <label class="drop" id="drop">Drop a video here<br><span class="muted">or choose a file · MP4 or MOV, up to 3 GB</span><input id="video" type="file" accept="video/*,.mkv,.m4v"></label>
 <button id="upload" class="primary" style="width:100%">Upload & reconstruct</button><progress id="uploadProgress" class="hidden" max="100" value="0"></progress><p id="uploadStatus" role="status" class="muted"></p>
 <p class="muted">Walk slowly, keep surfaces in view from more than one angle, and avoid blur. Coverage matters more than step count.</p></section>

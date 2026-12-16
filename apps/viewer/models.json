@@ -540,7 +540,82 @@
         0,
         1
       ]
+    },
+    {
+      "id": "hackathon-space-e45c5e",
+      "name": "Hackathon Space",
+      "method": "splatfacto",
+      "timestamp": "2026-12-15",
+      "defaultAsset": "gaussian",
+      "splat": "models/hackathon-space-e45c5e/splat.ply",
+      "units": "uncalibrated reconstruction units",
+      "hosted": "backend",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "reception-lobby-c6215-8f633f",
+      "name": "Reception Lobby (C6215)",
+      "method": "splatfacto",
+      "timestamp": "2026-12-16",
+      "defaultAsset": "gaussian",
+      "splat": "models/reception-lobby-c6215-8f633f/splat.ply",
+      "units": "uncalibrated reconstruction units",
+      "hosted": "backend",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "auditorium-c6224-e9a049",
+      "name": "Auditorium (C6224)",
+      "method": "splatfacto",
+      "timestamp": "2026-12-16",
+      "defaultAsset": "gaussian",
+      "splat": "models/auditorium-c6224-e9a049/splat.ply",
+      "units": "uncalibrated reconstruction units",
+      "hosted": "backend",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "reception-img-3294-60b463",
+      "name": "Reception (IMG_3294)",
+      "method": "splatfacto",
+      "timestamp": "2026-12-16",
+      "defaultAsset": "gaussian",
+      "splat": "models/reception-img-3294-60b463/splat.ply",
+      "units": "uncalibrated reconstruction units",
+      "hosted": "backend",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "auditorium-img-3295-ef4c45",
+      "name": "Auditorium (IMG_3295)",
+      "method": "splatfacto",
+      "timestamp": "2026-12-16",
+      "defaultAsset": "gaussian",
+      "splat": "models/auditorium-img-3295-ef4c45/splat.ply",
+      "units": "uncalibrated reconstruction units",
+      "hosted": "backend",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ]
     }
   ],
-  "latest": "img2990"
+  "latest": "auditorium-img-3295-ef4c45"
 }

@@ -22,6 +22,8 @@ export class NavigationController {
   speed = 1.4;
   acceleration = 3;
 
+  /** Something else (live tracking) places the camera: no keys, no path following. */
+  locked = false;
   grid: NavGrid | null = null;
   /** Permanent navigation circles, on the floor. */
   markers: Vec3Tuple[] = [];
@@ -133,6 +135,7 @@ export class NavigationController {
   }
 
   private keyboard(dt: number) {
+    if (this.locked) return;
     const { forward, right, run } = this.intent;
     const active = forward !== 0 || right !== 0;
     if (this.camera.mode !== 'look') {
@@ -157,7 +160,7 @@ export class NavigationController {
   private update(dt: number) {
     this.keyboard(dt);
     const follower = this.follower;
-    if (!follower || !this.world) return;
+    if (this.locked || !follower || !this.world) return;
     if (this.camera.mode !== 'look' || !this.camera.constrained) return this.stop();
     follower.speed = this.speed * this.world.unitsPerMeter;
     const state = follower.update(dt);

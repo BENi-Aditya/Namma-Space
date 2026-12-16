@@ -53,7 +53,7 @@ def analyse_and_select(video_path, analysis_fps=4.0, max_gap=2.0, min_gap=0.5,
             'sharpness': sharpness, 'features': len(kp),
             'kp': kp, 'des': des,
         })
-        if len(candidates) % 200 == 0:
+        if len(candidates) % 50 == 0:
             print('Analysed:', len(candidates), flush=True)
     cap.release()
 
@@ -128,7 +128,7 @@ def analyse_and_select(video_path, analysis_fps=4.0, max_gap=2.0, min_gap=0.5,
             })
             selected.append(pending_best)
             pending_best = None
-        if (i + 1) % 300 == 0:
+        if (i + 1) % 50 == 0:
             print(f'Checked {i + 1}/{len(candidates)} | selected {len(selected)}', flush=True)
 
     last = candidates[-1]

@@ -30,6 +30,8 @@ import { cellCentre, type NavGrid } from '../navigation/navgrid';
 import { toRecord, type PoiRecord } from '../pois/model';
 import { browserStore, serverStore } from '../pois/store';
 import { PoiLayer } from '../overlay/PoiLayer';
+import { RouteLayer } from '../overlay/RouteLayer';
+import { LiveSession, type LiveHost } from '../live/LiveSession';
 import { PoiCursor, type SurfaceHit } from '../overlay/PoiCursor';
 import type { CameraMode } from '../camera/CameraConfig';
 import { attachInput } from '../camera/InputController';
@@ -38,6 +40,7 @@ import { computeSceneLayout, layoutFromBounds, type SceneLayout } from '../scene
 import { prepareScene, type PreparedScene } from '../scene/SceneLoader';
 import { readSavedView, writeSavedView, type SceneViewConfig } from './savedView';
 import { SplatRenderer, type RendererPreference } from './SplatRenderer';
+import type { Vec3Tuple } from '../utils/math';
 
 export interface MapData {
   /** Walkable strips as [x0, z0, x1, z1]. */
@@ -90,6 +93,8 @@ export interface Snapshot {
   crop: CropPercent;
   /** Incremented on camera cuts so the UI can cross-fade. */
   cut: number;
+  /** Live navigation owns the camera: the viewer's own controls are off. */
+  live: boolean;
 }
 
 export interface CleanupState {
@@ -146,6 +151,7 @@ const INITIAL: Snapshot = {
   library: null,
   crop: NO_CROP,
   cut: 0,
+  live: false,
 };
 
 export class ViewerSession {
@@ -169,6 +175,12 @@ export class ViewerSession {
   private cleanupSample: Float32Array | null = null;
   private cleanupAbort: AbortController | null = null;
   rendererPreference: RendererPreference = 'webgpu';
+
+  /** Live 3D navigation: a phone's tracked movement drives the camera. */
+  readonly live = new LiveSession(this.liveHost());
+  private routeLayer: RouteLayer | null = null;
+  private liveFeet: Vec3Tuple | null = null;
+  private liveOverlay: HTMLElement | null = null;
 
   private snapshot: Snapshot = INITIAL;
   private listeners = new Set<() => void>();
@@ -250,6 +262,9 @@ export class ViewerSession {
     const guide = setInterval(() => this.snapshot.status === 'ready' && this.navigator.update(), 100);
     return () => {
       clearInterval(guide);
+      this.live.close();
+      this.routeLayer?.destroy();
+      this.routeLayer = null;
       this.detachInput?.();
       this.detachKeys?.();
       this.markers?.destroy();
@@ -637,6 +652,7 @@ export class ViewerSession {
   }
 
   private resetScene() {
+    this.live.close();
     this.cleanupAbort?.abort();
     this.cleanupBlob = null;
     this.cleanupSample = null;
@@ -741,6 +757,67 @@ export class ViewerSession {
     return [0, 2].every((i) => p[i] >= bounds.min[i] - margin && p[i] <= bounds.max[i] + margin);
   }
 
+  // ---- live 3D navigation ----------------------------------------------------
+
+  /** The element an AR session shows over the camera view. */
+  setLiveOverlay(element: HTMLElement | null) {
+    this.liveOverlay = element;
+  }
+
+  private route(): RouteLayer | null {
+    const app = this.renderer?.app ?? null;
+    if (!app) return null;
+    if (!this.routeLayer || (this.routeLayer as unknown as { app: unknown }).app !== app) {
+      this.routeLayer?.destroy();
+      this.routeLayer = new RouteLayer(app);
+    }
+    return this.routeLayer;
+  }
+
+  private liveHost(): LiveHost {
+    return {
+      ready: () => this.snapshot.status === 'ready' && !!this.navigation.grid,
+      unitsPerMeter: () => this.geometry.world?.unitsPerMeter ?? 1,
+      pois: () => this.snapshot.pois,
+      navigator: this.navigator,
+      currentFeet: () => {
+        const eye = this.walkPose().position;
+        return [eye[0], eye[1] - (this.geometry.world?.eyeHeight ?? 0), eye[2]];
+      },
+      floorAt: (p) => {
+        const world = this.geometry.world;
+        const y = world?.groundBelow(p[0], p[1] + world.stepHeight * 3, p[2], world.stepHeight * 6);
+        return world && y !== null && y !== undefined ? [p[0], y, p[2]] : null;
+      },
+      setView: (eye, yaw, pitch, feet, fov) => {
+        this.liveFeet = feet;
+        this.camera.jumpTo({ position: eye, yaw, pitch, fov: fov ?? this.camera.getTargetPose().fov });
+      },
+      beginLive: () => {
+        if (this.camera.mode !== 'look') this.setMode('look');
+        this.navigation.stop();
+        this.navigation.locked = true;
+        this.camera.setConstraint(NO_CONSTRAINT, false);
+        this.set({ walking: false, notice: null, live: true, mode: 'look' });
+      },
+      endLive: () => {
+        this.liveFeet = null;
+        this.navigation.locked = false;
+        this.set({ live: false });
+        if (this.geometry.world && this.snapshot.collisionEnabled) this.geometryChanged();
+      },
+      overlay: () => this.liveOverlay,
+      route: {
+        setRoute: (path, unit) => this.route()?.setRoute(path, unit),
+        setProgress: (segment, feet) => this.routeLayer?.setProgress(segment, feet),
+        setNextTurn: (point) => this.routeLayer?.setNextTurn(point),
+        setUser: (feet, yaw) => this.routeLayer?.setUser(feet, yaw),
+        clear: () => this.routeLayer?.clear(),
+      },
+      requestFrame: () => this.renderer?.requestFrame(),
+    };
+  }
+
   // ---- directions ----------------------------------------------------------
 
   private navContext(): NavContext {
@@ -748,7 +825,7 @@ export class ViewerSession {
     const grid = this.navigation.grid;
     const pose = this.camera.mode === 'look' ? this.camera.getPose() : this.walkPose();
     const unitsPerMeter = world?.unitsPerMeter ?? 1;
-    const feet: [number, number, number] = [pose.position[0], pose.position[1] - (world?.eyeHeight ?? 0), pose.position[2]];
+    const feet: [number, number, number] = this.liveFeet ?? [pose.position[0], pose.position[1] - (world?.eyeHeight ?? 0), pose.position[2]];
     const clutter = this.navigation.source?.clutter ?? null;
     let avoid: NavContext['avoid'];
     if (grid && clutter) {

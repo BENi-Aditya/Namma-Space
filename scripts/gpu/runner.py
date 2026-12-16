@@ -93,7 +93,7 @@ class Job:
 
     def command(self, stage, iterations):
         return ['python3', '-u', 'scripts/pipeline/reconstruct.py', str(self.dir / self.args.video), self.args.id,
-                '--method', 'splatfacto', '--device', 'cuda', '--iterations', str(iterations), '--stage', stage, '--execute']
+                '--method', 'splatfacto', '--device', 'cuda', '--iterations', str(iterations), '--stage', stage, '--execute'] + (['--careful'] if self.args.careful else [])
 
     def prepare(self):
         self.update(stage='frames', message='Extracting frames')
@@ -150,6 +150,7 @@ def main():
     parser.add_argument('--iterations', type=int, required=True)
     parser.add_argument('--vram', type=int, default=14)
     parser.add_argument('--time', type=int, default=90)
+    parser.add_argument('--careful', action='store_true')
     args = parser.parse_args()
     job = Job(args.folder.resolve(), args)
     job.update(message='Waiting for earlier jobs on this server')
