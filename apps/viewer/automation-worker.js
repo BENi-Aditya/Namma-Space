@@ -115,8 +115,10 @@ def call(action, text):
         if action == 'approve': out = store.approve(app, model, run, body.get('accepted', []), body.get('review', {}))
         else: store.rollback(app, model, body.get('version')); out = {'ok': True}
         active = pipeline.read_json(app / 'spatial' / model / 'approved.json')
-        if active and active.get('boundary'):
-            out['setup'] = {'version': active['version'], 'boundary': pipeline.read_json(app / active['boundary']), 'rooms': active.get('rooms')}
+        if active and (active.get('boundary') or active.get('hidden')):
+            out['setup'] = {'version': active['version'], 'rooms': active.get('rooms'),
+                            'boundary': pipeline.read_json(app / active['boundary']) if active.get('boundary') else None,
+                            'hidden': pipeline.read_json(app / active['hidden']) if active.get('hidden') else None}
         else:
             out['setup'] = None
     else: raise ValueError('Unknown request')

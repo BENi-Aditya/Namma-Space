@@ -7,7 +7,10 @@
 import { createViewer, type QualityLevel, type ViewerHandle } from '@playcanvas/supersplat-viewer/viewer';
 import { defaultSettings } from '@playcanvas/supersplat-viewer/settings';
 import '@playcanvas/supersplat-viewer/viewer.css';
-import type { AppBase, Entity, Quat } from 'playcanvas';
+import { FloatPacking, WORKBUFFER_UPDATE_ONCE, type AppBase, type Entity, type Quat } from 'playcanvas';
+import type { SplatColumns } from '../cleanup/eraser';
+import { correctedDC } from '../cleanup/refine';
+import type { GaussianColumns } from '../aiclean/pixel';
 import { forwardOf, type CameraController } from '../camera/CameraController';
 import type { Vec3Tuple } from '../utils/math';
 import { applyRoomCrop, type FileCrop, type RoomCrop } from './roomCrop';
@@ -209,6 +212,134 @@ export class SplatRenderer {
     this.fileCrop = crop;
     this.cropDirty = true;
     if (this.handle) this.handle.app.renderNextFrame = true;
+  }
+
+  private get splatResource(): any {
+    return this.splatEntity?.gsplat?.resource ?? null;
+  }
+
+  /** Positions and sizes as the engine holds them (its own order, file coordinates). */
+  splatColumns(): (SplatColumns & { count: number }) | null {
+    const data = this.splatResource?.gsplatData;
+    const get = (name: string) => data?.getProp?.(name) as Float32Array | undefined;
+    const [x, y, z, s0, s1, s2] = ['x', 'y', 'z', 'scale_0', 'scale_1', 'scale_2'].map(get);
+    return x && y && z && s0 && s1 && s2 ? { x, y, z, s0, s1, s2, count: data.numSplats } : null;
+  }
+
+  /** Every column AI Clean needs to tell which splats are under a pixel, as the engine holds them. */
+  private originalDC?: Float32Array[];
+  previewRefinement(amount: Uint8Array | null, photo?: Int8Array) {
+    const resource = this.splatResource;
+    const cols = this.splatGaussians();
+    if (!resource || !cols || !this.splatEntity?.gsplat) return;
+    if (photo) {
+      const dc = [0,1,2].map(c => resource.gsplatData.getProp('f_dc_'+c) as Float32Array);
+      const original = this.originalDC ??= dc.map(a => a.slice());
+      for (let c=0; c<3; c++) {
+        dc[c].set(original[c]);
+        if (amount) for (let i=0; i<amount.length; i++) {
+          if (amount[i]) dc[c][i] = correctedDC(original[c][i],photo[i*3+c],amount[i]);
+        }
+      }
+      resource.updateColorData(resource.gsplatData);
+      this.setErased(this.erasedNow ?? new Uint8Array(cols.count));
+    }
+    // Keep CPU columns pristine for picking, erasing and exact undo.
+    const original = [cols.s0, cols.s1, cols.s2] as Float32Array[];
+    const saved = amount && original.map(a => a.slice());
+    try {
+      if (amount) for (const axis of original) {
+        for (let i = 0; i < amount.length; i++) axis[i] -= amount[i] / 1000;
+      }
+      resource.updateTransformData(resource.gsplatData);
+    } finally {
+      if (saved) original.forEach((a, k) => a.set(saved[k]));
+    }
+    (this.splatEntity.gsplat as any).workBufferUpdate = WORKBUFFER_UPDATE_ONCE;
+    if (this.handle) this.handle.app.renderNextFrame = true;
+  }
+
+  splatGaussians(): (GaussianColumns & { x: Float32Array; y: Float32Array; z: Float32Array; count: number }) | null {
+    const data = this.splatResource?.gsplatData;
+    const get = (name: string) => data?.getProp?.(name) as Float32Array | undefined;
+    const [x, y, z, s0, s1, s2, opacity, r0, r1, r2, r3] = ['x', 'y', 'z', 'scale_0', 'scale_1', 'scale_2', 'opacity', 'rot_0', 'rot_1', 'rot_2', 'rot_3'].map(get);
+    return x && y && z && s0 && s1 && s2 && opacity && r0 && r1 && r2 && r3 ? { x, y, z, s0, s1, s2, opacity, r0, r1, r2, r3, count: data.numSplats } : null;
+  }
+
+  /** The colour texture of the splats, ready to be written to. */
+  private colours() {
+    const resource = this.splatResource;
+    const texture = resource?.streams?.getTexture?.('splatColor');
+    if (!this.splatEntity?.gsplat || !texture || !resource.gsplatData) return null;
+    // the engine may drop its copy after the upload: then colours have to be written again too
+    const rewritten = !texture.getSource();
+    if (rewritten) resource.updateColorData(resource.gsplatData);
+    const data = texture.lock() as Uint16Array;
+    if (rewritten) {
+      // the rewrite brought back what was hidden and untinted what was tinted
+      const hidden = this.erasedNow;
+      if (hidden) for (let i = 0; i < hidden.length; i++) if (hidden[i]) data[i * 4 + 3] = 0;
+      this.tint({ resource, data }, this.highlighted, true);
+    }
+    return { resource, texture, data };
+  }
+
+  private redraw(texture: { unlock(): void }) {
+    texture.unlock();
+    (this.splatEntity!.gsplat as any).workBufferUpdate = WORKBUFFER_UPDATE_ONCE;
+    if (this.handle) this.handle.app.renderNextFrame = true;
+  }
+
+  /** What the colour texture was last told to hide, so a rewritten texture can be brought up to date. */
+  private erasedNow: Uint8Array | null = null;
+  private highlighted: Uint32Array | null = null;
+
+  /** Make the marked splats (engine order) invisible, and every other one visible again. */
+  setErased(erased: Uint8Array) {
+    const target = this.colours();
+    const alpha = target?.resource.gsplatData.getProp('opacity') as Float32Array | undefined;
+    if (!target || !alpha) return;
+    const { texture, data } = target;
+    for (let i = 0; i < erased.length; i++) {
+      if (erased[i]) data[i * 4 + 3] = 0;
+      else if (data[i * 4 + 3] === 0) data[i * 4 + 3] = FloatPacking.float2Half(1 / (1 + Math.exp(-alpha[i])));
+    }
+    this.erasedNow = erased;
+    this.tint(target, this.highlighted, true);
+    this.redraw(texture);
+  }
+
+  /**
+   * Tint these splats (engine order) so a selection can be seen before it is erased; null puts
+   * every colour back. Only the splats concerned are written: the rest of the model is not touched.
+   */
+  setHighlight(rows: Uint32Array | null) {
+    const target = this.colours();
+    if (!target) return;
+    const before = this.highlighted;
+    this.highlighted = rows;
+    this.tint(target, before, false);
+    this.tint(target, rows, true);
+    this.redraw(target.texture);
+  }
+
+  private tint(target: { resource: any; data: Uint16Array }, rows: Uint32Array | null, on: boolean) {
+    if (!rows) return;
+    const props = ['f_dc_0', 'f_dc_1', 'f_dc_2'].map((n) => target.resource.gsplatData.getProp(n) as Float32Array);
+    const SH_C0 = 0.28209479177387814;
+    // overshoot the colour a little: higher spherical harmonics are added on top by the shader
+    const tint = [1.25, 0.12, 0.5];
+    for (const i of rows) {
+      for (let c = 0; c < 3; c++) {
+        const own = props[c][i] * SH_C0 + 0.5;
+        target.data[i * 4 + c] = FloatPacking.float2Half(on ? own * 0.3 + tint[c] * 0.7 : own);
+      }
+    }
+  }
+
+  /** The overview crop in force, if any. */
+  get roomCrop(): RoomCrop | null {
+    return this.crop;
   }
 
   setSceneScale(scale: number) {

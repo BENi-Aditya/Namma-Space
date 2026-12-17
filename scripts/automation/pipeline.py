@@ -20,6 +20,7 @@ from . import analysis as an
 STAGES = [
     ('prepare', 'Preparing model'),
     ('analyze', 'Analyzing reconstruction'),
+    ('cleanup', 'Finding outer blobs'),
     ('floor_plan', 'Generating floor plan'),
     ('walkable', 'Detecting walkable areas'),
     ('collision', 'Generating collision geometry'),
@@ -124,8 +125,10 @@ class Run:
             raise ValueError('The model export file is missing.')
         data = an.read_ply(path)
         x, y, z, alpha, size = an.splats(data)
+        # splats() drops broken records; hiding is by position in the file, so remember which
+        index = np.flatnonzero(np.isfinite(data['x']) & np.isfinite(data['y']) & np.isfinite(data['z']))
         np.savez(self.dir / 'splats.npz', x=x.astype(np.float32), y=y.astype(np.float32), z=z.astype(np.float32),
-                 alpha=alpha.astype(np.float32), size=size.astype(np.float32))
+                 alpha=alpha.astype(np.float32), size=size.astype(np.float32), index=index.astype(np.int32), total=len(data))
         return f'{len(x):,} splats read'
 
     def analyze(self):
@@ -221,6 +224,54 @@ class Run:
                        floorSlope_deg=round(float(np.degrees(np.arctan(fit['slope']))), 1), warnings=warnings)
         return f'floor found ({fit["share"]:.0%} of nearby splats on the plane)'
 
+    def standing(self):
+        """x, y of places people can stand and the floor height there, in file coordinates; (None, None) if unknown."""
+        r, p = self.cached(), self.params
+        if 'heights' in r:
+            return None, None  # a stepped floor has no single height, and its seats are not walkable
+        walk = an.walkable_mask(an.floor_mask(r, p), an.obstacle_mask(r, p), p, self.start_cell(r), add=r.get('passages'))
+        a, b, c = self.result['frame']['floor']
+        if walk.sum() * an.CELL ** 2 >= 5:
+            rows, cols = np.nonzero(walk)
+            x, y = r['x0'] + (cols + 0.5) * r['cell'], r['y0'] + (rows + 0.5) * r['cell']
+            return (x, y), float(np.median(a * x + b * y + c))
+        # no floor found this time: the map the viewer already uses will do
+        active = read_json(self.app / 'spatial' / self.model['id'] / 'approved.json') or {}
+        path = active.get('boundary') or self.model.get('boundaryConfig')
+        grid = read_json(self.app / path) if path else None
+        if not grid:
+            return None, None
+        view = self.model.get('viewState') or {}
+        t, s = view.get('position') or {'x': 0, 'y': 0, 'z': 0}, view.get('scale') or 1
+        rows, cols = np.nonzero(an.unpack(grid['walkableBits'], (grid['rows'], grid['cols'])))
+        x = (grid['origin'][0] + (cols + 0.5) * grid['cellSize'] - t['x']) / s
+        y = (grid['origin'][1] + (rows + 0.5) * grid['cellSize'] - t['y']) / s
+        return (x, y), (grid['floorZ'] - t['z']) / s
+
+    def cleanup(self):
+        s = np.load(self.dir / 'splats.npz')
+        x, y, z, alpha, size = (s[k].astype(np.float64) for k in ('x', 'y', 'z', 'alpha', 'size'))
+        total = int(s['total'])
+        (self.dir / 'hidden.json').unlink(missing_ok=True)
+        try:
+            stand, floor_z = self.standing()
+            hide, area = an.outer_blobs(x, y, z, alpha, size, self.result['frame']['unitsPerMetre'], self.params['blob_margin'], stand, floor_z)
+            if hide.mean() > 0.9:
+                raise ValueError(f'{hide.mean():.0%} of the scan looks like fog, which is too much to remove safely.')
+        except ValueError as exc:
+            # the map does not depend on this: report it and carry on
+            self.component('cleanup', removed=0, total=total, unusable=True, confidence=0.0, warnings=[str(exc) + ' Use the eraser brush instead.'])
+            return 'nothing removed'
+        mask = np.zeros(total, bool)
+        mask[s['index'][hide]] = True
+        removed = int(mask.sum())
+        write_json(self.dir / 'hidden.json', {'count': total, 'removed': removed, 'bits': an.pack(mask)})
+        # walls and glossy floors rely on splats behind them when seen from inside
+        warnings = ['Hidden in the overview only: walking inside looks the same as before.'] if removed else []
+        self.component('cleanup', removed=removed, total=total, share=round(removed / total, 4), building_m2=round(area, 1),
+                       confidence=round(max(0.4, 0.9 - float(hide.mean())), 2), warnings=warnings)
+        return f'{removed:,} splats outside the building'
+
     def floor_plan(self):
         r = self.cached()
         floor = an.floor_mask(r, self.params)
@@ -314,9 +365,9 @@ def execute(app, model_id, run_id, start='prepare'):
     job = read_json(run.dir / 'job.json') or {'modelId': model_id, 'runId': run_id, 'created': time.time()}
     previous = {s['name']: s for s in job.get('stages', [])}
     first = NAMES.index(start)
-    if first > 1 and not (run.dir / 'rasters.npz').is_file():
+    if first > 2 and not (run.dir / 'rasters.npz').is_file():
         first = 0
-    elif first == 1 and not (run.dir / 'splats.npz').is_file():
+    elif first in (NAMES.index('analyze'), NAMES.index('cleanup')) and not (run.dir / 'splats.npz').is_file():
         first = 0
     job.update(state='running', error=None, pid=os.getpid(), stages=[
         previous[n] if i < first and n in previous else {'name': n, 'label': label, 'status': 'queued'}
@@ -337,7 +388,7 @@ def execute(app, model_id, run_id, start='prepare'):
             return job
         stage.update(status='done', seconds=round(time.time() - started, 1))
         write_json(run.dir / 'job.json', job)
-        if stage['name'] == 'analyze':
+        if stage['name'] == 'cleanup':
             (run.dir / 'splats.npz').unlink(missing_ok=True)  # large, and the rasters replace it
     job.update(state='ready', finished=time.time())
     write_json(run.dir / 'job.json', job)

@@ -3,13 +3,14 @@ const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 const modelId = new URLSearchParams(location.search).get('model');
 const PARTS = [
+  ['cleanup', 'Outer blob removal', 'blob_margin', 'Kept around the building (m)'],
   ['floor_plan', 'Floor plan', 'fill_holes', 'Hole filling (m)'],
   ['walkable', 'Walkable areas', 'narrowest', 'Narrowest half-gap (m)'],
   ['collision', 'Collision geometry', 'obstacle_weight', 'Obstacle threshold'],
   ['rooms', 'Rooms and doorways', 'room_core', 'Room separation (m)'],
   ['graph', 'Navigation graph'],
 ];
-const DEFAULTS = { fill_holes: 0.4, narrowest: 0.3, obstacle_weight: 3, room_core: 0.6 };
+const DEFAULTS = { fill_holes: 0.4, narrowest: 0.3, obstacle_weight: 3, room_core: 0.6, blob_margin: 0.3 };
 let token, model, data, runId, known = [], currentGrid = null, listing = { runs: [], versions: [] };
 let review = blank(), maps = null, tool = 'select', view = null, timer = 0;
 
@@ -85,7 +86,7 @@ async function locations() {
 }
 
 async function activeGrid() {
-  if (!token && mine()) return mine().boundary;
+  if (!token && mine()?.boundary) return mine().boundary;
   const active = data?.active;
   const path = active?.boundary || model.boundaryConfig;
   return path ? json(path) : null;
@@ -122,6 +123,7 @@ function renderAll() {
 }
 
 function summary(name, c) {
+  if (name === 'cleanup') return c.removed ? `Hides ${c.removed.toLocaleString()} splats (${(100 * c.removed / c.total).toFixed(1)}%) of fog and blobs outside the building, in the overview only. The model file is not changed.` : 'No blobs outside the building.';
   if (name === 'floor_plan') return `${c.width_m} × ${c.depth_m} m, ${c.area_m2} m² of floor seen`;
   if (name === 'walkable') return `${c.area_m2} m² walkable`;
   if (name === 'collision') return `${c.items.length} obstacles, ${review.rejectedObstacles.length} ignored by you`;
@@ -142,7 +144,8 @@ function renderComponents() {
     ...(comps.validation.issues.length ? [] : [el('p', { textContent: 'No validation issues found on the proposed map.' })])));
   for (const [name, title, param, paramLabel] of PARTS) {
     const c = comps[name], state = review.accept[name];
-    const unusable = name === 'walkable' && c.unusable;
+    if (!c) continue; // a run from before this step existed
+    const unusable = (name === 'walkable' || name === 'cleanup') && c.unusable;
     const choose = value => () => { review.accept[name] = state === value ? undefined : value; persist(); renderAll(); };
     const row = el('div', { className: 'row' },
       el('button', { className: 'small' + (state === 'accept' ? ' on-accept' : ''), textContent: state === 'accept' ? 'Accepted' : 'Accept', disabled: !!unusable, onclick: choose('accept') }),
@@ -155,6 +158,11 @@ function renderComponents() {
       el('div', { className: 'row' }, el('h3', { textContent: title }), el('span', { className: 'tag', textContent: `confidence ${Math.round((c.confidence || 0) * 100)}%` })),
       el('p', { textContent: summary(name, c) }), ...(c.warnings || []).map(w => el('p', { className: 'warn', textContent: w })));
     if (name === 'rooms') for (const room of c.rooms) card.append(el('input', { value: review.roomNames[room.id] ?? room.name, ariaLabel: `Name of ${room.name}`, title: `${room.area_m2} m²`, onchange: e => { review.roomNames[room.id] = e.target.value; persist(); } }));
+    if (name === 'cleanup') {
+      const here = `viewer.html?edit=1&model=${encodeURIComponent(modelId)}`;
+      if (token && c.removed) card.append(el('p', {}, el('a', { href: `${here}&run=${encodeURIComponent(runId)}`, target: '_blank', textContent: 'Preview the overview without the blobs ↗' })));
+      card.append(el('p', { className: 'muted' }, 'Something left over? ', el('a', { href: here + '&erase=1', textContent: 'Remove it with the eraser brush' }), '.'));
+    }
     if (name === 'graph') card.append(el('p', { className: 'muted', textContent: c.note }));
     card.append(row);
     root.append(card);
@@ -214,7 +222,7 @@ $('#automate').onclick = async () => {
 $('#runs').onchange = e => openRun(e.target.value).catch(err => say(err.message, true));
 $('#acceptAll').onclick = () => {
   const c = data.result.components;
-  for (const [name] of PARTS) if (review.accept[name] !== 'reject' && (name !== 'graph' || c.graph.components <= 1) && !(c.walkable.unusable && ['walkable', 'collision', 'graph'].includes(name))) review.accept[name] = 'accept';
+  for (const [name] of PARTS) if (review.accept[name] !== 'reject' && (name !== 'graph' || c.graph.components <= 1) && !(c.walkable.unusable && ['walkable', 'collision', 'graph'].includes(name)) && c[name] && !(name === 'cleanup' && (c.cleanup.unusable || !c.cleanup.removed))) review.accept[name] = 'accept';
   persist(); renderAll();
   say('All valid parts accepted. Press Save approved results to use them.');
 };
@@ -225,8 +233,8 @@ $('#save').onclick = async () => {
     $('#save').disabled = true;
     clearTimeout(persist.timer);
     const out = await api('approve', { runId, accepted, review });
-    say(`Saved as version ${out.version}${out.walkable_m2 ? `, ${out.walkable_m2} m² walkable` : ''}. The viewer loads it now.`);
     await refreshList(); await openRun(runId);
+    say(`Saved as version ${out.version}${out.walkable_m2 ? `, ${out.walkable_m2} m² walkable` : ''}. The viewer loads it now.`);
   } catch (e) { say(e.message, true); $('#save').disabled = false; }
 };
 
@@ -343,6 +351,7 @@ for (const c of document.querySelectorAll('[data-layer]')) c.onchange = draw;
     if (!model) throw new Error('Unknown model. Open the editor from the model library.');
     $('#title').textContent = model.name;
     $('#view').href = 'viewer.html?model=' + encodeURIComponent(modelId);
+    $('#erase').href = 'viewer.html?edit=1&erase=1&model=' + encodeURIComponent(modelId);
     $('#back').href = 'viewer.html?edit=1&model=' + encodeURIComponent(modelId);
     await refreshList();
     $('#automate').disabled = false;

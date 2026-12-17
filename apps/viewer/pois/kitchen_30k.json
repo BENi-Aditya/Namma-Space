@@ -1,0 +1,24 @@
+{
+ "version": 2,
+ "modelId": "kitchen_30k",
+ "frame": "model",
+ "pois": [
+  {
+   "id": "poi_9ed8fbb5-cc64-477d-9915-55ad645b8390",
+   "name": "Entrance",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -0.3700424477287044,
+    "y": -1.2780673463901127,
+    "z": -0.5874144432766013
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:22:38.244458100Z",
+   "updatedAt": "2026-12-17T06:22:38.244458100Z"
+  }
+ ]
+}

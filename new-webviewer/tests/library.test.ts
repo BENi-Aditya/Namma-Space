@@ -63,7 +63,8 @@ describe.each(manifest.models.filter((m) => m.boundaryConfig))('$id walkable gri
     const start = startPose(model, 1.6)!.position;
     const from = nearestWalkable(grid, start[0], start[2], world.radius * 20);
     expect(from).toBeGreaterThanOrEqual(0);
-    for (const poi of poisOf(model, read<PoiConfig>(model.poiConfig!))) {
+    // a freshly added model has a walkable area before anyone has added locations
+    for (const poi of model.poiConfig ? poisOf(model, read<PoiConfig>(model.poiConfig)) : []) {
       // locations may be marked on a wall or just beyond it; navigation allows 3 m
       const to = nearestWalkable(grid, poi.position[0], poi.position[2], world.radius * 30);
       expect(to, poi.name).toBeGreaterThanOrEqual(0);

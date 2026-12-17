@@ -1,5 +1,5 @@
 /**
- * Live 3D Navigation interface. Everything the user needs during an AR session lives in the one
+ * AR Directions interface. Everything the user needs during an AR session lives in the one
  * overlay element, because that is all the browser shows over the camera view.
  */
 import { useSyncExternalStore } from 'react';
@@ -23,13 +23,24 @@ const metres = (m: number) => (m < 10 ? `${m.toFixed(1)} m` : `${Math.round(m)} 
 
 /**
  * Always mounted. During an AR session the browser shows only the "DOM overlay" root over the
- * camera view, and that root is the whole viewer (picture and controls), set by the Viewer.
+ * camera view, so keep the model outside this element.
  */
-export function LiveOverlay({ session }: { session: ViewerSession }) {
+export interface CampusOptions {
+  rooms: { id: string; name: string; floor: string }[];
+  here: string | null;
+  /** Open another room, because that is where the visitor really is. */
+  onRoom(id: string): void;
+  /** What the journey is going to, or null when no journey was chosen yet. */
+  goingTo: string | null;
+  onChooseDestination(): void;
+}
+
+export function LiveOverlay({ session, campus }: { session: ViewerSession; campus?: CampusOptions }) {
   const live = session.live;
   const s = useSyncExternalStore(live.subscribe, live.getSnapshot);
   return (
-    <div className="ns-live-overlay" hidden={s.phase === 'off'}>
+    <div className="ns-live-overlay" data-mode={s.mode} hidden={s.phase === 'off'}>
+      <canvas className="ns-ar-guide" aria-hidden="true" />
       {s.phase !== 'off' && (
         <>
           {s.mode === 'simulated' && (
@@ -37,7 +48,12 @@ export function LiveOverlay({ session }: { session: ViewerSession }) {
               SIMULATED MOVEMENT · keys or buttons · not real tracking
             </div>
           )}
-          {s.phase === 'setup' && <Setup session={session} live={live} s={s} />}
+          {s.phase === 'setup' && (s.campus && campus ? <CampusSetup session={session} live={live} s={s} campus={campus} /> : <Setup session={session} live={live} s={s} />)}
+          {s.phase === 'transition' && (
+            <section className="ns-live-hud" role="status">
+              <div className="ns-live-main"><div><strong>Entering {s.entering || 'the next room'}…</strong><small>Keep walking. Tracking continues while the room loads.</small></div></div>
+            </section>
+          )}
           {(s.phase === 'starting' || s.phase === 'aligning') && <Align live={live} s={s} />}
           {(s.phase === 'tracking' || s.phase === 'arrived') && <Hud live={live} s={s} />}
           {s.mode === 'simulated' && s.phase !== 'setup' && <Pad live={live} />}
@@ -53,9 +69,9 @@ function Setup({ session, live, s }: { session: ViewerSession; live: LiveSession
   const ok = s.support.state === 'ok';
   const ready = !!s.destinationId && !!s.start && !s.error;
   return (
-    <section className="ns-live-card" aria-label="Live 3D Navigation">
+    <section className="ns-live-card" aria-label="AR Directions">
       <header>
-        <strong>Live 3D Navigation</strong>
+        <strong>AR Directions</strong>
         <button aria-label="Close" onClick={() => live.close()}>×</button>
       </header>
       <div className="ns-live-where">
@@ -100,11 +116,54 @@ function Setup({ session, live, s }: { session: ViewerSession; live: LiveSession
       </p>
       <div className="ns-live-actions">
         <button className="ns-primary" disabled={!ready || !ok} onClick={() => live.begin('webxr')}>
-          Start live navigation (AR)
+          Open camera for AR
         </button>
         <button disabled={!ready} onClick={() => live.begin('simulated')} title="For testing on a computer. Moves a pretend phone with the keyboard; it is not real tracking.">
           Try it on a computer (simulated)
         </button>
+      </div>
+    </section>
+  );
+}
+
+function CampusSetup({ session, live, s, campus }: { session: ViewerSession; live: LiveSession; s: LiveSnapshot; campus: CampusOptions }) {
+  const ok = s.support.state === 'ok';
+  const ready = !!s.destinationId && !!s.start && !s.error;
+  return (
+    <section className="ns-live-card" aria-label="AR Directions">
+      <header>
+        <strong>AR Directions</strong>
+        <button aria-label="Close" onClick={() => live.close()}>×</button>
+      </header>
+      <label>
+        <span>1. Which room are you in?</span>
+        <select value={campus.here ?? ''} onChange={(e) => e.target.value && campus.onRoom(e.target.value)}>
+          {campus.rooms.map((r) => (
+            <option key={r.id} value={r.id}>{r.name} · {r.floor}</option>
+          ))}
+        </select>
+      </label>
+      <div className="ns-live-where">
+        <span>2. Tap the map where you are standing. Drag from there to turn the arrow to the way you face.</span>
+        <LiveMap session={session} s={s} onPick={([x, z]) => live.setStartAt([x, 0, z])} onFace={(yaw) => live.setFacing(yaw)} />
+      </div>
+      {campus.goingTo ? (
+        <p className="ns-live-route">Going to <strong>{campus.goingTo}</strong>{ready && <> · first leg {Math.round(s.routeMetres)} m to {s.destinationName}</>}</p>
+      ) : (
+        <p className="ns-live-error">Choose where you want to go first.</p>
+      )}
+      {!campus.goingTo && <button className="ns-primary" onClick={() => { live.close(); campus.onChooseDestination(); }}>Choose a destination</button>}
+      {s.instructions.length > 1 && (
+        <details className="ns-live-details">
+          <summary>Show the directions in this room</summary>
+          <ol className="ns-live-steps">{s.instructions.map((i, n) => <li key={n}>{i.text}</li>)}</ol>
+        </details>
+      )}
+      {s.error && <p role="alert" className="ns-live-error">{s.error}</p>}
+      <p className={ok ? 'ns-live-support ns-ok' : 'ns-live-support'}>{s.support.state === 'checking' ? 'Checking AR support…' : s.support.message}</p>
+      <div className="ns-live-actions">
+        <button className="ns-primary" disabled={!ready || !ok || !campus.goingTo} onClick={() => live.begin('webxr')}>Open camera for AR</button>
+        <button disabled={!ready || !campus.goingTo} onClick={() => live.begin('simulated')} title="For testing on a computer. Not real tracking.">Try it on a computer (simulated)</button>
       </div>
     </section>
   );
@@ -128,7 +187,7 @@ function Align({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
       ) : (
         <ol className="ns-live-steps">
           <li>Stand exactly on <strong>{s.startId === 'map' ? 'the spot you marked on the map' : s.startName}</strong>.</li>
-          <li>Hold the phone upright and face {s.facing || 'along the route'}. The picture shows that view. Any tilt is fine.</li>
+          <li>Hold the phone upright and face {s.facing || 'along the route'}. Keep the phone level until you set your start.</li>
           <li>Tap <strong>Set start here</strong>. Then walk.</li>
         </ol>
       )}
@@ -168,12 +227,12 @@ function Hud({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
               </svg>
             )}
             <div>
-              <strong>{g?.headline ?? 'Walk along the blue line'}</strong>
+              <strong>{g?.headline ?? 'Follow the route'}</strong>
               <small>{g ? `${metres(g.toNext)} to the next point · ${metres(g.remaining)} left` : ''}</small>
             </div>
           </div>
         )}
-        {s.straying && !arrived && <p className="ns-live-warn" role="alert">You are off the route. Rerouting if you stay here… Facing the wrong way? Face along the blue line and tap Align direction.</p>}
+        {s.straying && !arrived && <p className="ns-live-warn" role="alert">You are off the route. Rerouting if you stay here… Facing the wrong way? Face along the planned route and tap Align direction.</p>}
         {s.quality === 'limited' && !lost && <p className="ns-live-warn">Tracking is limited, so the position may be off. Hold still and look at textured surfaces.</p>}
         {s.message && !s.straying && <p className="ns-live-note">{s.message}</p>}
         {s.error && <p role="alert" className="ns-live-error">{s.error}</p>}
@@ -191,7 +250,7 @@ function Hud({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
         {next && !arrived && <small className="ns-live-then">{next.text}</small>}
       </section>
       <div className="ns-live-dock">
-        <button disabled={arrived} onClick={() => live.alignDirection()} title="Face along the blue line, then tap">Align direction</button>
+        <button disabled={arrived} onClick={() => live.alignDirection()} title="Face along the planned route, then tap">Align direction</button>
         <button onClick={() => live.recalibrate()}>Recalibrate</button>
         <button disabled={arrived} onClick={() => live.reanchor()} title="Stand on a marked point of the route and tap to correct drift">Fix position</button>
         <button disabled={arrived} onClick={() => live.measureScale()} title="At the next marked turn, compare the distance you walked with the model's">Check scale</button>

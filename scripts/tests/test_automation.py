@@ -74,6 +74,45 @@ class Automation(unittest.TestCase):
         walk = an.unpack(result['components']['walkable']['bits'], (f['rows'], f['cols']))
         return walk[int((y - f['y0']) / f['cell']), int((x - f['x0']) / f['cell'])]
 
+    def add_blobs(self):
+        """Fog outside the walls: large faint splats and a few spikes. Returns how many."""
+        path = self.app / 'models/room/splat.ply'
+        old = an.read_ply(path)
+        rng = np.random.default_rng(2)
+        fog = np.zeros(400, dtype=old.dtype)
+        fog['x'], fog['y'], fog['z'] = rng.uniform(10, 16, 400), rng.uniform(-6, 10, 400), rng.uniform(0, 3, 400)
+        fog['opacity'] = -1
+        for k in ('scale_0', 'scale_1', 'scale_2'):
+            fog[k] = np.log(rng.uniform(0.05, 2, 400))
+        data = np.concatenate([fog[:200], old, fog[200:]])
+        header = 'ply\nformat binary_little_endian 1.0\n' + f'element vertex {len(data)}\n' + ''.join(f'property float {n}\n' for n in old.dtype.names) + 'end_header\n'
+        path.write_bytes(header.encode() + data.tobytes())
+        return len(old)
+
+    def test_hides_blobs_outside_the_building_only(self):
+        kept = self.add_blobs()
+        result = self.process()
+        c = result['components']['cleanup']
+        self.assertEqual((c['total'], c['removed']), (kept + 400, 400))
+        saved = json.loads((self.run_dir / 'hidden.json').read_text(encoding='utf-8'))
+        mask = an.unpack(saved['bits'], (1, saved['count']))[0]
+        self.assertTrue(mask[:200].all() and mask[-200:].all() and not mask[200:-200].any())
+
+    def test_blob_removal_is_versioned_and_leaves_the_model_alone(self):
+        self.add_blobs()
+        before = (self.app / 'models/room/splat.ply').read_bytes()
+        self.process()
+        version = self.approve(['cleanup'], {})['version']
+        active = json.loads((self.app / 'spatial/room/approved.json').read_text(encoding='utf-8'))
+        self.assertTrue((self.app / active['hidden']).is_file())
+        self.assertEqual((self.app / 'models/room/splat.ply').read_bytes(), before)
+        # approving something else later keeps it; rolling back removes it
+        self.approve(['floor_plan'], {})
+        self.assertIn('hidden', json.loads((self.app / 'spatial/room/approved.json').read_text(encoding='utf-8')))
+        store.rollback(self.app, 'room', None)
+        self.assertFalse((self.app / 'spatial/room/approved.json').exists())
+        self.assertEqual(version, 1)
+
     def test_finds_the_floor_rooms_door_and_obstacles(self):
         result = self.process()
         c = result['components']

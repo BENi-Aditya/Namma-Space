@@ -1,0 +1,109 @@
+{
+ "version": 2,
+ "modelId": "img2990",
+ "frame": "model",
+ "pois": [
+  {
+   "id": "vending_machine",
+   "name": "Gredo Vending Machine",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -0.48139999999999994,
+    "y": -0.8479000000000001,
+    "z": -0.30500000000000005
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "lift_area_1",
+   "name": "Lift Area 1",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -0.48139999999999994,
+    "y": 0.9521,
+    "z": -0.305
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "lift_area_2",
+   "name": "Lift Area 2",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.7186,
+    "y": 0.9521,
+    "z": -0.305
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "facility_room_1",
+   "name": "Facility Room 1",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.7186,
+    "y": -0.24790000000000004,
+    "z": -0.30500000000000005
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "facility_room_2",
+   "name": "Facility Room 2",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.7186,
+    "y": 0.35209999999999997,
+    "z": -0.305
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "poi_003efafd-65c6-4d56-b243-725b31794ad7",
+   "name": "Emergency exit",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.459105917295884,
+    "y": 0.8753270639901305,
+    "z": -0.20784601931522306
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:47:16.284500600Z",
+   "updatedAt": "2026-12-17T06:47:16.284500600Z"
+  }
+ ]
+}

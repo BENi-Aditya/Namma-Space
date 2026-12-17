@@ -22,6 +22,7 @@ DEFAULTS = {
     'margin': 0.1,            # m, clearance added around obstacles
     'narrowest': 0.3,         # m, half width below which a slot is treated as a leak
     'room_core': 0.6,         # m, distance from obstacles that separates one room from another
+    'blob_margin': 0.3,       # m, kept around the building when outer blobs are hidden
 }
 
 
@@ -113,6 +114,109 @@ def dilate(a, metres):
 
 def erode(a, metres):
     return ndimage.binary_erosion(a, disk(metres / CELL), border_value=0) if metres > 0 else a.copy()
+
+
+def dense_region(count):
+    """The parts of a top view where small splats are dense, as solid shapes."""
+    if not count.any():
+        return np.zeros(count.shape, bool)
+    # a wall or floor cell holds far more small splats than a cell crossed by a stray spike
+    dense = count >= max(3, 0.08 * np.median(count[count > 0]))
+    solid = ndimage.binary_fill_holes(ndimage.binary_closing(np.pad(dense, 8), disk(0.4 / CELL)))[8:-8, 8:-8]
+    solid = ndimage.binary_opening(solid, disk(0.3 / CELL))
+    labels, found = ndimage.label(solid, np.ones((3, 3)))
+    if not found:
+        return solid
+    weight = ndimage.sum(count, labels, range(1, found + 1))
+    return np.isin(labels, 1 + np.flatnonzero(weight >= 0.05 * weight.max()))
+
+
+def seen_from(stand, wall, reach=4.0, open_reach=1.0):
+    """What can be seen from where people stand, up to and including the first wall.
+
+    Where nothing stops the view (glass, an open door, a wall that was never filmed) only the
+    first `open_reach` metres count."""
+    edge = np.argwhere(stand & ~ndimage.binary_erosion(stand, CROSS))
+    edge = edge[:: max(1, len(edge) // 400)]
+    seen = dilate(stand, open_reach)
+    angles = np.arange(0, 2 * np.pi, np.pi / 360)
+    steps = np.arange(0, int(reach / CELL) * 2) * 0.5
+    rows, cols = stand.shape
+    for r, c in edge:
+        rr = np.clip(np.round(r + np.outer(np.sin(angles), steps)).astype(int), 0, rows - 1)
+        cc = np.clip(np.round(c + np.outer(np.cos(angles), steps)).astype(int), 0, cols - 1)
+        hit = wall[rr, cc]
+        first = np.where(hit.any(1), hit.argmax(1), -1)
+        clear = np.arange(len(steps))[None] <= first[:, None]
+        seen[rr[clear], cc[clear]] = True
+    # rays spread out with distance: close the gaps between them
+    seen = ndimage.binary_fill_holes(ndimage.binary_closing(np.pad(seen, 4), disk(0.2 / CELL)))[4:-4, 4:-4]
+    # narrow arms are views out of a window or door, not rooms
+    return ndimage.binary_opening(seen, disk(0.8 / CELL)) | dilate(stand, open_reach)
+
+
+def outer_blobs(x, y, z, alpha, size, unit, margin=0.3, stand=None, floor_z=None):
+    """Splats that belong to no part of the building: fog, spikes and blobs around it.
+
+    The building is where small, visible splats are dense, seen from above. Scans with a lot
+    seen through windows are dense outside too; `stand` (x, y of places people can stand, with
+    the floor height `floor_z`) then limits it to what is visible from there up to the walls.
+    Without `floor_z` (a stepped floor, where rows of seats are not walkable) density decides.
+    Returns a mask of what to hide and the building's area in square metres."""
+    cell = CELL * unit
+    small = (alpha > 0.1) & (size < 0.3 * unit)
+    if small.sum() < 500:
+        raise ValueError('Too few sharp splats to tell the building from the fog around it.')
+    lo = [np.percentile(v[small], 0.1) - 3 * unit for v in (x, y)]
+    hi = [np.percentile(v[small], 99.9) + 3 * unit for v in (x, y)]
+    if stand is not None:
+        # scenery can be very far away: nothing beyond a building's length matters
+        lo = [max(a, s.min() - 30 * unit) for a, s in zip(lo, stand)]
+        hi = [min(b, s.max() + 30 * unit) for b, s in zip(hi, stand)]
+    cols, rows = (int(np.ceil((b - a) / cell)) for a, b in zip(lo, hi))
+    if cols * rows > 40_000_000:
+        raise ValueError('The scan is too spread out to tell the building from the fog around it.')
+    col = np.floor(np.clip((x - lo[0]) / cell, -1, cols)).astype(np.int64)
+    row = np.floor(np.clip((y - lo[1]) / cell, -1, rows)).astype(np.int64)
+    within = (col >= 0) & (row >= 0) & (col < cols) & (row < rows)
+    count = np.zeros((rows, cols))
+    use = small & within
+    np.add.at(count, (row[use], col[use]), 1)
+    building = dense_region(count)
+    if stand is not None:
+        here = np.zeros((rows, cols), bool)
+        sc, sr = (np.floor((s - a) / cell).astype(np.int64) for s, a in zip(stand, lo))
+        ok = (sc >= 0) & (sr >= 0) & (sc < cols) & (sr < rows)
+        here[sr[ok], sc[ok]] = True
+        here = ndimage.binary_closing(np.pad(here, 4), disk(0.2 / CELL))[4:-4, 4:-4]
+        # a building much larger than its walkable floor means scenery was taken for rooms
+        if building.sum() > 2.5 * here.sum():
+            # a wall fills most of the height from floor to ceiling, in a run; plants and fog do not
+            level = np.floor(((z - floor_z) / unit - 0.1) / 0.25)
+            use &= (level >= 0) & (level < 10) & (size < 0.4 * unit)
+            column = np.zeros((10, rows, cols))
+            np.add.at(column, (level[use].astype(np.int64), row[use], col[use]), np.minimum(1, alpha[use] * size[use] / cell))
+            wall = (column > 0.6).mean(0) >= 0.4
+            labels, found = ndimage.label(wall, np.ones((3, 3)))
+            wall &= np.bincount(labels.ravel(), minlength=found + 1)[labels] >= 0.8 / CELL
+            building = seen_from(here, wall & ~here)
+    if not building.any():
+        raise ValueError('No building outline was found.')
+    # metres from each cell to the building (0 inside), and from inside it to its edge
+    away = ndimage.distance_transform_edt(~building) * CELL
+    inside = ndimage.distance_transform_edt(np.pad(building, 1))[1:-1, 1:-1] * CELL
+    far = np.full(len(x), np.inf)
+    deep = np.zeros(len(x))
+    far[within] = away[row[within], col[within]]
+    deep[within] = inside[row[within], col[within]]
+    hide = far > margin
+    # its centre is inside but most of it hangs out through the wall
+    hide |= 2 * size / unit - deep > 1.5
+    # well above the highest ceiling, or deep below the floor (reflections just under a glossy floor stay)
+    core = z[small & (far <= 0)]
+    low, high = np.percentile(core, [0.5, 99.5])
+    hide |= (z > high + (0.5 + margin) * unit) | (z < low - 2.5 * unit)
+    return hide, float(building.sum()) * CELL ** 2
 
 
 def rasters(x, y, z, alpha, size, coef, unit):

@@ -10,6 +10,14 @@ import type { Manifest } from './library/manifest';
 const params = new URLSearchParams(location.search);
 const renderer = params.has('webgl') ? 'webgl' : 'webgpu';
 
+/** ?run=ID shows the blob removal an Automate run proposes, before it is approved. */
+function previewOf(modelId: string): string | undefined {
+  const run = params.get('run');
+  return run && /^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}$/.test(run) && params.get('model') === modelId
+    ? `spatial/${encodeURIComponent(modelId)}/runs/${run}/hidden.json`
+    : undefined;
+}
+
 async function studioToken(): Promise<string | null> {
   try {
     const response = await fetch('/api/status');
@@ -49,9 +57,10 @@ export default function App() {
     }
     const label = `Downloading ${model.name}`;
     setFetching({ label, progress: 0, error: null });
-    Promise.all([downloadModel(model, (progress) => setFetching({ label, progress, error: null }), abort.signal), loadScene(model, abort.signal)])
-      .then(([file, scene]) => {
-        setLoaded({ file, scene });
+    loadScene(model, abort.signal, previewOf(model.id))
+      .then(async (scene) => ({ scene, ...(await downloadModel(model, (progress) => setFetching({ label, progress, error: null }), abort.signal, scene.hidden)) }))
+      .then(({ file, blobs, scene }) => {
+        setLoaded({ file, scene: { ...scene, blobs } });
         setFetching(null);
       })
       .catch((err) => {

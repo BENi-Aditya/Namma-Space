@@ -22,6 +22,7 @@ export interface PoseSample {
   /** The frame carried no pose. */
   missing: boolean;
   /** Vertical and horizontal field of view of the device camera, degrees, when known. */
+  view?: XRView;
   fov?: { vertical: number; horizontal: number };
 }
 
@@ -111,7 +112,8 @@ export class WebXrPoseSource implements PoseSource {
     const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
     if (!xr) throw new Error('This browser has no WebXR.');
     const init: XRSessionInit & { domOverlay?: { root: Element } } = {
-      optionalFeatures: ['local-floor', 'dom-overlay'],
+      requiredFeatures: ['dom-overlay'],
+      optionalFeatures: ['local-floor'],
       domOverlay: { root: this.overlay },
     };
     const session = await xr.requestSession('immersive-ar', init);
@@ -202,6 +204,7 @@ export class WebXrPoseSource implements PoseSource {
       heading: headingOf(q),
       emulated: pose.emulatedPosition,
       missing: false,
+      view,
       fov,
     });
   };

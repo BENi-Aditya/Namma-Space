@@ -31,7 +31,8 @@ const ICONS = {
   settings: 'M4 7h9m4 0h3M4 17h3m4 0h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-6 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   walls: 'M3 5h18v14H3V5Zm8 0v5m0 4v5M3 12h4',
   pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
-  clean: 'M5 20h14M8 20l1-9h6l1 9M12 11V4m-5 3l1.5 1.5M17 7l-1.5 1.5',
+  clean: 'M8 20h12M5.5 15.5l9-9a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8l-8 8H9l-3.5-3.5a.7.7 0 0 1 0-1zM10 11l5.5 5.5',
+  ai: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
 };
@@ -55,7 +56,8 @@ export function ViewerToolbar(p: Props) {
         <>
       <Button label="Points of interest" icon={ICONS.pin} active={p.panel === 'pois'} disabled={!p.ready} onClick={() => p.onPanel('pois')} />
       <Button label="Boundaries and collision" icon={ICONS.walls} active={p.panel === 'spatial'} disabled={!p.ready} onClick={() => p.onPanel('spatial')} />
-      <Button label="Clean up floating splats" icon={ICONS.clean} active={p.panel === 'cleanup'} disabled={!p.ready} onClick={() => p.onPanel('cleanup')} />
+      <Button label="Eraser brush and cleanup" icon={ICONS.clean} active={p.panel === 'cleanup'} disabled={!p.ready} onClick={() => p.onPanel('cleanup')} />
+      <Button label="AI Clean: refine surfaces or select objects" icon={ICONS.ai} active={p.panel === 'aiclean'} disabled={!p.ready} onClick={() => p.onPanel('aiclean')} />
       <span className="ns-sep" />
       {p.onOpen && <Button label="Open scene file" icon={ICONS.open} onClick={p.onOpen} />}
         </>

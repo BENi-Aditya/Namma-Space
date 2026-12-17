@@ -129,6 +129,10 @@ output/
 # Small visual verification evidence
 !docs/audit/2026-10-24/viewer-fresh-checkout.png
 
+# The opening page's films and still
+!apps/viewer/home/*.mp4
+!apps/viewer/home/*.jpg
+
 # Automation working runs (approved versions are kept)
 apps/viewer/spatial/*/runs/
 
@@ -137,3 +141,6 @@ apps/viewer/models.lock
 
 # the model files are restored from deployment/assets; this folder is local
 apps/viewer/models
+
+# Local photo refinement dependencies and capture cache
+/.work-photo/

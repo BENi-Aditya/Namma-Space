@@ -22,7 +22,7 @@ export interface CleanupOptions {
   } | null;
 }
 
-export const REASONS = ['kept', 'faint', 'oversized', 'outside', 'isolated'] as const;
+export const REASONS = ['kept', 'faint', 'oversized', 'outside', 'isolated', 'erased'] as const;
 
 export interface SplatArrays {
   positions: Float32Array;

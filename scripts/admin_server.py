@@ -362,8 +362,10 @@ def model_kind(header):
     if {b'x', b'y', b'z', b'red', b'green', b'blue'} <= names: return 'pointcloud'
     raise ValueError('This PLY is neither a Gaussian splat nor a coloured point cloud.')
 
-def add_model(name, stream, length, hosted=None):
-    """Store an uploaded PLY under models/ and register it in models.json."""
+def add_model(name, stream, length, hosted=None, like=None):
+    """Store an uploaded PLY under models/ and register it in models.json.
+
+    `like` is the model this one is an edited copy of: its view and walkable area carry over."""
     name = name.strip()[:100]
     if not name: raise ValueError('Give the model a name.')
     if not 0 < length <= 4 * 1024**3: raise ValueError('Choose a .ply smaller than 4 GB.')
@@ -394,6 +396,14 @@ def add_model(name, stream, length, hosted=None):
         with file_lock(lock, exclusive=True):
             path = APP / 'models.json'
             data = json.loads(path.read_text(encoding='utf-8'))
+            source = next((m for m in data['models'] if m['id'] == like), None) if like else None
+            if source:
+                for key in ('viewState', 'boundaryConfig', 'cameraUp', 'hosted', 'movementSpeedScale'):
+                    if key in source: entry.setdefault(key, source[key])
+                if 'viewState' in entry: entry['viewState'] = {**entry['viewState'], 'modelId': ident}
+                try: approved = json.loads((APP / 'spatial' / like / 'approved.json').read_text(encoding='utf-8'))
+                except (OSError, ValueError): approved = {}
+                if approved.get('boundary'): entry['boundaryConfig'] = approved['boundary']
             data['models'].append(entry)
             data['latest'] = ident
             temp = path.with_suffix('.add.tmp')
@@ -401,15 +411,97 @@ def add_model(name, stream, length, hosted=None):
             temp.replace(path)
     return entry
 
+def erase_copy(model_id, name, count, bits):
+    """Add a copy of a model without the splats marked in the viewer's eraser. The original stays."""
+    import base64
+    import numpy as np
+    model = next((m for m in json.loads((APP / 'models.json').read_text(encoding='utf-8'))['models'] if m['id'] == model_id), None)
+    if not model or not model.get('splat'): raise ValueError('Unknown model.')
+    source = resolve_asset_path(APP, model['splat'])
+    with source.open('rb') as stream:
+        start = stream.read(65536)
+    end = start.find(b'end_header\n')
+    found = re.search(rb'element vertex (\d+)', start[:max(end, 0)])
+    if not found: raise ValueError('This model cannot be edited.')
+    total, offset = int(found[1]), end + len(b'end_header\n')
+    stride, rest = divmod(source.stat().st_size - offset, total)
+    if rest: raise ValueError('This model cannot be edited.')
+    unpack = lambda text, n: np.unpackbits(np.frombuffer(base64.b64decode(text), np.uint8))[:n].astype(bool)
+    keep = np.ones(total, bool)
+    if count != total or len(unpack(bits, total)) != total: raise ValueError('The model has changed since it was opened. Reload the page and erase again.')
+    keep[unpack(bits, total)] = False
+    left = int(keep.sum())
+    if not left: raise ValueError('This would remove every splat.')
+    if shutil.disk_usage(APP).free < left * stride + 1024**3: raise ValueError('Not enough disk space: free some up and try again.')
+    class Kept:
+        """The new file, produced while it is being read."""
+        def __init__(self, stream):
+            self.stream, self.at = stream, 0
+            self.buffer = start[:offset].replace(found[0], b'element vertex %d' % left, 1)
+            self.length = len(self.buffer) + left * stride
+            stream.seek(offset)
+        def read(self, size):
+            while len(self.buffer) < size and self.at < total:
+                n = min(65536, total - self.at)
+                rows = np.frombuffer(self.stream.read(n * stride), np.uint8).reshape(n, stride)
+                self.buffer += rows[keep[self.at:self.at + n]].tobytes()
+                self.at += n
+            out, self.buffer = self.buffer[:size], self.buffer[size:]
+            return out
+    with source.open('rb') as stream:
+        kept = Kept(stream)
+        entry = add_model(name, kept, kept.length, like=model_id)
+    # AI Clean features are one row per splat: the copy keeps the rows of the splats it kept
+    return {**entry, 'saga': carry_saga(model, keep, entry)}
+
+def carry_saga(model, keep, entry):
+    """Give an erased copy the AI Clean features of the splats it kept. Never fails the copy."""
+    try:
+        from saga import bundle
+        old = bundle.folder_of(model, APP)
+        if not (old / bundle.META).exists(): return None
+        bundle.subset(old, bundle.folder_of(entry, APP), keep, resolve_asset_path(APP, entry['splat']))
+        return 'copied'
+    except Exception as exc:
+        return f'not copied: {exc}'
+
 class Handler(SimpleHTTPRequestHandler):
     # Windows registry entries can otherwise serve scripts as text/plain, which browsers refuse
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css'}
     def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(APP),**kwargs)
     def log_message(self,*args): pass
     def end_headers(self):
-        self.send_header('Cache-Control','no-store')
+        # the opening page's films are large and carry a version in their address
+        self.send_header('Cache-Control','public, max-age=86400' if urlparse(self.path).path.startswith('/home/') else 'no-store')
         self.send_header('X-Content-Type-Options','nosniff')
         super().end_headers()
+    def send_head(self):
+        """Films are sent in parts, so a browser can start at once and jump around in them."""
+        path = urlparse(self.path).path
+        if not (path.startswith('/home/') and path.endswith('.mp4')): return super().send_head()
+        try: stream = open(self.translate_path(self.path), 'rb')
+        except OSError: self.send_error(404); return None
+        size = os.fstat(stream.fileno()).st_size
+        asked = re.fullmatch(r'bytes=(\d*)-(\d*)', self.headers.get('Range', ''))
+        first, last = 0, size - 1
+        if asked and any(asked.groups()):
+            first = int(asked[1]) if asked[1] else max(0, size - int(asked[2]))
+            if asked[1] and asked[2]: last = min(last, int(asked[2]))
+            if first > last:
+                stream.close(); self.send_response(416); self.send_header('Content-Range', f'bytes */{size}'); self.send_header('Content-Length', '0'); self.end_headers(); return None
+            self.send_response(206); self.send_header('Content-Range', f'bytes {first}-{last}/{size}')
+        else: self.send_response(200)
+        self.send_header('Content-Type', 'video/mp4'); self.send_header('Accept-Ranges', 'bytes'); self.send_header('Content-Length', str(last - first + 1)); self.end_headers()
+        stream.seek(first)
+        self.remaining = last - first + 1
+        return stream
+    def copyfile(self, source, outputfile):
+        left = self.__dict__.pop('remaining', None)
+        if left is None: return super().copyfile(source, outputfile)
+        while left > 0 and (chunk := source.read(min(left, 256*1024))):
+            try: outputfile.write(chunk)
+            except (ConnectionError, TimeoutError): return  # the browser has what it wanted
+            left -= len(chunk)
     def translate_path(self, path):
         clean_path = urlparse(path).path
         code = re.fullmatch(r'/automation/(__init__|analysis|pipeline|store)\.py', clean_path)
@@ -432,6 +524,15 @@ class Handler(SimpleHTTPRequestHandler):
             cfg = remote_gpu.config()
             with LOCK: return self.answer({'token':TOKEN,'jobs':JOBS,'history':HISTORY,'presets':PRESETS,'gpu':bool(cfg)})
         if url.path=='/api/models': return self.answer(models())
+        if url.path in ['/api/buildings','/api/building','/api/space']:
+            import buildings
+            query=parse_qs(url.query)
+            try:
+                if url.path=='/api/buildings': return self.answer({'buildings':buildings.listing(APP)})
+                if url.path=='/api/building': return self.answer(buildings.load(APP, query.get('id',[''])[0]))
+                return self.answer(buildings.space(APP, query.get('model',[''])[0]))
+            except (ValueError, KeyError, OSError, ImportError) as exc:
+                return self.answer({'error':str(exc)},400)
         if url.path in ['/api/automation/runs','/api/automation/result']:
             query=parse_qs(url.query)
             try:
@@ -518,6 +619,18 @@ class Handler(SimpleHTTPRequestHandler):
                 body=json.loads(self.rfile.read(length))
                 if not isinstance(body,dict): raise ValueError('Expected a JSON object')
                 with LOCK: return self.answer(automation(url.path.split('/')[-1], body))
+            if url.path=='/api/erase-copy':
+                if not 0<length<=16*1024*1024: raise ValueError('Request too large')
+                body=json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or not isinstance(body.get('count'),int) or not 0<body['count']<10**9: raise ValueError('Expected a JSON object')
+                return self.answer(erase_copy(str(body['id']), str(body['name']), body['count'], str(body['bits'])), 201)
+            if url.path=='/api/buildings':
+                import buildings
+                if not 0<length<=16*1024*1024: raise ValueError('Request too large')
+                body=json.loads(self.rfile.read(length))
+                if not isinstance(body,dict): raise ValueError('Expected a JSON object')
+                try: return self.answer(buildings.change(APP, body))
+                except buildings.Conflict as exc: raise Conflict(str(exc))
             if url.path=='/api/pois':
                 # thumbnails and the first-time seed make these larger than other requests
                 if not 0<length<=8*1024*1024: raise ValueError('Request too large')

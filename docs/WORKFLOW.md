@@ -210,12 +210,13 @@ Stages, with the real figures from the Hackathon Space model:
 |---|---|---|---|
 | 1 | Preparing model | Reads the splats | 706,741 splats |
 | 2 | Analyzing reconstruction | Finds the floor and its height. If the floor rises in steps (an auditorium), it follows them | stepped floor, rising 1.1 m |
-| 3 | Generating floor plan | The footprint of the space | 14 × 23 m |
-| 4 | Detecting walkable areas | Where a person can stand | 152 m² |
-| 5 | Generating collision geometry | **Obstacles**: seats, tables and anything solid. Gaps between rows stay walkable | 126 obstacles |
-| 6 | Finding rooms and doorways | Rooms and the openings between them | 4 rooms, 12 doorways |
-| 7 | Generating navigation graph | Route points and connections for directions | 151 nodes, 615 links |
-| 8 | Validating results | Checks the above and lists issues | 1 flagged |
+| 3 | Finding outer blobs | Fog, spikes and blobs outside the building. Once approved they are hidden **in the overview only**; the model file is never changed | added later |
+| 4 | Generating floor plan | The footprint of the space | 14 × 23 m |
+| 5 | Detecting walkable areas | Where a person can stand | 152 m² |
+| 6 | Generating collision geometry | **Obstacles**: seats, tables and anything solid. Gaps between rows stay walkable | 126 obstacles |
+| 7 | Finding rooms and doorways | Rooms and the openings between them | 4 rooms, 12 doorways |
+| 8 | Generating navigation graph | Route points and connections for directions | 151 nodes, 615 links |
+| 9 | Validating results | Checks the above and lists issues | 1 flagged |
 
 How to use it:
 
@@ -223,6 +224,13 @@ How to use it:
 2. Review the result (each part can be regenerated with different settings), then **Accept all** and **Save**.
 3. A saved result becomes a numbered **version** under `apps/viewer/spatial/<model>/`. The viewer uses it immediately: you cannot walk through obstacles, and directions follow the routes.
 4. Old versions are kept. You can switch back to the **built-in setup** or any earlier version (**rollback**).
+
+### Eraser brush (removing blobs by hand)
+
+1. In the **Model Editor**, press **Eraser brush** (top right, also on the Automate page), then **Erase by hand**.
+2. Left-drag over a blob to erase it. Right-drag turns the view, the wheel zooms, `Ctrl+Z` undoes a stroke.
+3. The brush erases everything under it, at every depth, so turn the view until no wall or furniture is behind the blob. Where that is not possible, tick **Keep small splats**: only large, blurry ones are erased, and walls and furniture stay.
+4. **Save as new model** adds the result to the library with the same start view and walkable area. The original stays. (Run Automate on the copy for its own blob removal.)
 
 ### Two ways Automate runs
 

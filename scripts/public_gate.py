@@ -21,12 +21,12 @@ SETTINGS = ROOT / 'namma-space-project/.work/public.json'
 SECRET = secrets.token_bytes(32)  # a restart signs everyone out
 SESSION_HOURS = 12
 FILES = {'/editor.html', '/editor.js', '/automation-worker.js', '/automation/__init__.py', '/automation/analysis.py',
-         '/automation/pipeline.py', '/automation/store.py', '/backend.json', '/', '/index.html', '/viewer.html', '/gallery.js', '/studio.css', '/models.json', '/favicon.ico'}
-FOLDERS = ('/viewer-assets/', '/vendor/', '/models/', '/boundaries/', '/pois/', '/spatial/')
+         '/automation/pipeline.py', '/automation/store.py', '/backend.json', '/', '/index.html', '/models.html', '/viewer.html', '/super-editor.html', '/gallery.js', '/studio.css', '/models.json', '/favicon.ico'}
+FOLDERS = ('/viewer-assets/', '/vendor/', '/models/', '/boundaries/', '/pois/', '/spatial/', '/buildings/published/', '/buildings/spaces/', '/home/')
 ATTEMPTS = []
 LOCK = threading.Lock()
 
-LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title><link rel="stylesheet" href="/studio.css"></head><body><main style="max-width:360px"><h1>Sign in</h1><p>{note}</p><form method="post" action="/login"><label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label><button class="primary" style="width:100%">Sign in</button></form><p><a href="/">← Back to the models</a></p></main></body></html>'''
+LOGIN = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in</title><link rel="stylesheet" href="/studio.css"></head><body><main style="max-width:360px"><h1>Sign in</h1><p>{note}</p><form method="post" action="/login"><label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label><button class="primary" style="width:100%">Sign in</button></form><p><a href="/models.html">← Back to the models</a></p></main></body></html>'''
 
 
 def password():

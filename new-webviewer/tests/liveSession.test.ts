@@ -43,6 +43,8 @@ function setup(unit = 1) {
       views.push({ eye, yaw, pitch });
     },
     setPerformance: () => {},
+    holdLive: () => {},
+    currentPose: () => ({ eye: [feet[0], feet[1] + 1.4, feet[2]], yaw: -90 }),
     beginLive: () => marks.push('begin'),
     endLive: () => marks.push('end'),
     overlay: () => null,
@@ -212,6 +214,40 @@ describe('live navigation', () => {
     expect(Math.abs(wrong - right)).toBeGreaterThan(40);
     // the position did not move
     expect(views.at(-1)!.eye[0]).toBeCloseTo(1, 0);
+  });
+
+  it('carries tracking through a door: pauses while the next space loads, then re-anchors there', async () => {
+    const { live, views, feed, origin } = await calibrated();
+    live.suspend('Lab');
+    expect(live.getSnapshot().phase).toBe('transition');
+    const held = views.length;
+    feed([origin[0] + 3, 1.4, origin[2] - 2], 25, 0.5);
+    expect(views.length).toBe(held);
+    // the viewer put the visitor at the new door (here: wherever the fake host says), the phone stands there too
+    live.rebase();
+    expect(live.getSnapshot().phase).toBe('tracking');
+    const eye = views.at(-1)!.eye;
+    expect(eye[0]).toBeCloseTo(1, 0);
+    // from here the phone's movement moves the twin again
+    feed([origin[0] + 3, 1.4, origin[2] - 2], 25, 0.3);
+    const before = views.at(-1)!.eye.slice();
+    feed([origin[0] + 3 + 1.5, 1.4, origin[2] - 2], 25, 1);
+    const after = views.at(-1)!.eye;
+    expect(Math.hypot(after[0] - before[0], after[2] - before[2])).toBeGreaterThan(1);
+    live.close();
+  });
+
+  it('does not announce arrival at a door that only leads on', async () => {
+    const { live, feed, priv } = await calibrated();
+    live.expectDoor = true;
+    const dest = priv.transform!.toXr([8.8, 0, 0.6]);
+    for (let i = 1; i <= 20; i++) {
+      const p = priv.transform!.toXr([1 + (7.8 * i) / 20, 0, 0.6]);
+      feed([p[0], 1.4, p[2]], 25, 0.2);
+    }
+    feed([dest[0], 1.4, dest[2]], 25, 1);
+    expect(live.getSnapshot().phase).toBe('tracking');
+    live.close();
   });
 
   it('refuses to calibrate while the phone is looking at the floor', async () => {

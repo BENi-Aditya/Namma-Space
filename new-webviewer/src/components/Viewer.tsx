@@ -5,6 +5,7 @@ import type { ModelEntry } from '../library/manifest';
 import type { SceneViewConfig } from '../engine/savedView';
 import type { RendererPreference } from '../engine/SplatRenderer';
 import { ACCEPTED_EXTENSIONS } from '../scene/SceneLoader';
+import { AiCleanPanel } from './AiCleanPanel';
 import { CleanupPanel } from './CleanupPanel';
 import { FloorMap, NavigationBanner } from './FloorMap';
 import { InfoPanel } from './InfoPanel';
@@ -46,7 +47,7 @@ export interface ViewerProps {
   viewOnly?: boolean;
 }
 
-export type Panel = 'info' | 'settings' | 'spatial' | 'cleanup' | 'pois' | null;
+export type Panel = 'info' | 'settings' | 'spatial' | 'cleanup' | 'aiclean' | 'pois' | null;
 
 /** The embeddable Namma Space viewer. Fills its parent element. */
 export function Viewer({ initialFile, initialViewConfig, initialGeometry, initialPois, library, fetching, renderer, allowUpload = true, viewOnly = false }: ViewerProps) {
@@ -56,7 +57,8 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   const stageRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [panel, setPanel] = useState<Panel>(null);
+  // the Automate page links straight to the brush
+  const [panel, setPanel] = useState<Panel>(() => (!viewOnly && new URLSearchParams(location.search).has('erase') ? 'cleanup' : null));
   const [dragDepth, setDragDepth] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [planView, setPlanView] = useState<'draw' | 'pois' | null>(null);
@@ -123,6 +125,8 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   const hasFiles = (e: DragEvent) => allowUpload && e.dataTransfer.types.includes('Files');
 
   const ready = snapshot.status === 'ready';
+  const counterCanvas = useRef<HTMLCanvasElement>(null);
+  useEffect(()=>session.attachCounter(counterCanvas.current!),[session]);
   const hasScene = snapshot.info !== null;
 
   return (
@@ -159,6 +163,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
       }}
     >
       <div ref={stageRef} className="ns-stage" />
+      <canvas ref={counterCanvas} aria-hidden="true" style={{position:'absolute',left:0,top:0,zIndex:1,pointerEvents:'none',transformOrigin:'0 0',display:'none'}} />
       <div
         ref={surfaceRef}
         className="ns-surface"
@@ -182,7 +187,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
         <strong>NAMMA SPACE</strong>
         {library && viewOnly ? (
           <>
-            <a href="index.html" aria-label="Back to all models">← Models</a>
+            <a href="models.html" aria-label="Back to all models">← Models</a>
             <span className="ns-title">{library.scene?.model.name}</span>
             {ready && snapshot.pois.length > 0 && (
               <select
@@ -207,19 +212,19 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
               </select>
             )}
             {ready && snapshot.geometry && (
-              <button className="ns-live-open" onClick={() => void session.live.open()}>Live 3D Navigation</button>
+              <button className="ns-live-open" onClick={() => void session.live.open()}>AR Directions</button>
             )}
           </>
         ) : library ? (
           <>
-            <a href="index.html">Models</a>
+            <a href="models.html">Models</a>
             <select aria-label="Model" value={library.scene?.model.id ?? ''} onChange={(e) => library.onOpenModel(e.target.value)}>
               {library.models.map((m) => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
             </select>
             {ready && snapshot.geometry && (
-              <button className="ns-live-open" onClick={() => void session.live.open()}>Live 3D Navigation</button>
+              <button className="ns-live-open" onClick={() => void session.live.open()}>AR Directions</button>
             )}
           </>
         ) : (
@@ -231,7 +236,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
         <div className="ns-error" role="alert">
           <h2>Couldn’t open that model</h2>
           <p>{fetching.error}</p>
-          <div><a href="index.html">Back to the library</a></div>
+          <div><a href="models.html">Back to the library</a></div>
         </div>
       )}
 
@@ -256,6 +261,14 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
       {ready && !editingPlan && <PoiCard session={session} onEdit={() => setPanel('pois')} />}
       {ready && !editingPlan && <FloorMap session={session} />}
       {ready && !editingPlan && <NavigationBanner session={session} />}
+      {ready && !viewOnly && !editingPlan && session.canCleanUp && (
+        <button className={library?.scene ? 'ns-erase-open' : 'ns-erase-open ns-alone'} aria-pressed={panel === 'cleanup'} onClick={() => setPanel((p) => (p === 'cleanup' ? null : 'cleanup'))}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M8 20h12M5.5 15.5l9-9a2 2 0 0 1 2.8 0l2.7 2.7a2 2 0 0 1 0 2.8l-8 8H9l-3.5-3.5a.7.7 0 0 1 0-1zM10 11l5.5 5.5" />
+          </svg>
+          Eraser brush
+        </button>
+      )}
       {ready && !viewOnly && library?.scene && !editingPlan && (
         <a className="ns-automate" href={`editor.html?model=${encodeURIComponent(library.scene.model.id)}`}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -265,6 +278,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
         </a>
       )}
       {hasScene && panel === 'cleanup' && <CleanupPanel session={session} snapshot={snapshot} />}
+      {hasScene && panel === 'aiclean' && session.canCleanUp && <AiCleanPanel session={session} snapshot={snapshot} />}
       {ready && !viewOnly && !panel && (snapshot.pois.length > 0 || !!library?.locations.length) && (
         <PoiSearch
           pois={[

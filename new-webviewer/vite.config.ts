@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
-    proxy: { '/models.json': proxy, '/models/': proxy, '/boundaries/': proxy, '/pois/': proxy, '/spatial/': proxy, '/api/': proxy, '/vendor/': proxy },
+    proxy: { '/models.json': proxy, '/models/': proxy, '/boundaries/': proxy, '/pois/': proxy, '/spatial/': proxy, '/buildings/': proxy, '/api/': proxy, '/vendor/': proxy },
   },
   // the built viewer is committed into the static app, so serving it needs only Python
   build: {
@@ -23,7 +23,7 @@ export default defineConfig({
     emptyOutDir: false,
     assetsDir: 'viewer-assets',
     chunkSizeWarningLimit: 4000,
-    rollupOptions: { input: fileURLToPath(new URL('viewer.html', import.meta.url)) },
+    rollupOptions: { input: ['viewer.html', 'super-editor.html'].map((page) => fileURLToPath(new URL(page, import.meta.url))) },
   },
   worker: { format: 'es' },
 });

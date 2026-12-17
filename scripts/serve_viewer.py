@@ -18,7 +18,7 @@ def main():
         parser.error('port must be between 1 and 65535')
     class ViewerHandler(StudioHandler):
         def do_POST(self):
-            allowed = ['/api/view-state', '/api/rename', '/api/add-model', '/api/pois']
+            allowed = ['/api/view-state', '/api/rename', '/api/add-model', '/api/erase-copy', '/api/pois', '/api/buildings']
             # with a GPU server configured, this viewer also takes videos
             if remote_gpu.config(): allowed += ['/api/upload', '/api/upload-chunk', '/api/cancel', '/api/retry']
             if not self.path.startswith('/api/automation/') and self.path.split('?')[0] not in allowed:

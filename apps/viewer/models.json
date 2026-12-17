@@ -2,7 +2,7 @@
   "models": [
     {
       "id": "auditorium_30k_room_only",
-      "name": "Auditorium",
+      "name": "Seminar Hall",
       "method": "splatfacto",
       "step": "30,000 iterations - unsupported floaters removed",
       "timestamp": "2026-11-01",
@@ -227,7 +227,7 @@
     },
     {
       "id": "kitchen_30k",
-      "name": "Kitchen - Full Room Gaussian Splat",
+      "name": "Living room",
       "method": "splatfacto",
       "step": "30,000 iterations",
       "timestamp": "2026-10-31",
@@ -306,323 +306,12 @@
       "maxCameraDistance": 1.05
     },
     {
-      "id": "IMG_2008",
-      "name": "Laptop Outdoors",
-      "method": "splatfacto",
-      "step": "Trained with friend on GPU",
-      "timestamp": "2026-10-08",
-      "splat": "models/IMG_2008/splat.ply",
-      "pointcloud": "models/IMG_2008/splat.ply",
-      "splatCount": 650682,
-      "bounds": [
-        39.08,
-        32.57,
-        21.66
-      ],
-      "defaultAsset": "gaussian",
-      "units": "uncalibrated reconstruction units",
-      "provenance": "Existing externally trained export; capture, contributor and training configuration need confirmation.",
-      "viewState": {
-        "modelId": "IMG_2008",
-        "version": 1,
-        "camera": {
-          "position": [
-            1.2914106800745506,
-            1.5811384580828136,
-            3.2400555085447738
-          ],
-          "quaternion": [
-            -0.15363250102508041,
-            0.18677866296884857,
-            0.02958691631345828,
-            0.9698635986938619
-          ],
-          "target": [
-            -0.005636701489262652,
-            0.4462219992144758,
-            -0.0025629453647608713
-          ],
-          "fov": 50,
-          "near": 0.01,
-          "far": 1000,
-          "zoom": 1
-        },
-        "display": {
-          "grid": true,
-          "speed": "7",
-          "light": "1.2"
-        },
-        "rotation": {
-          "x": -1.5470967508097737,
-          "y": 0.05207063226553538,
-          "z": -0.0009563210125732366
-        },
-        "position": {
-          "x": 0,
-          "y": 0.554344840961158,
-          "z": 0
-        },
-        "scale": 1,
-        "crop": {
-          "xMin": "48",
-          "xMax": "52",
-          "yMin": "48",
-          "yMax": "52",
-          "zMin": "47",
-          "zMax": "52",
-          "enabled": true,
-          "showHelper": true
-        },
-        "assetType": "gaussian",
-        "material": {
-          "color": "#d4d4d8",
-          "roughness": "0.4",
-          "metalness": "0.1",
-          "wireframe": true
-        }
-      }
-    },
-    {
-      "id": "capture-b50e7e9858dd",
-      "name": "Meeting Room",
-      "method": "brush",
-      "splat": "models/capture-b50e7e9858dd/splat.ply",
-      "defaultAsset": "gaussian",
-      "units": "uncalibrated reconstruction units",
-      "viewState": {
-        "modelId": "capture-b50e7e9858dd",
-        "version": 1,
-        "camera": {
-          "position": [
-            7.062257351151844,
-            26.315879028254564,
-            23.505482788232843
-          ],
-          "quaternion": [
-            -0.3551783397733141,
-            0.15942127961989871,
-            0.06161091177062032,
-            0.9190415105483641
-          ],
-          "target": [
-            -0.9666111394668864,
-            4.654711486278806,
-            1.0591902623033604
-          ],
-          "fov": 50,
-          "near": 0.01,
-          "far": 1000,
-          "zoom": 1
-        },
-        "display": {
-          "grid": true,
-          "speed": "7",
-          "light": "1.2"
-        },
-        "rotation": {
-          "x": -1.6805318303778034,
-          "y": -0.0914506298347542,
-          "z": 0.19257027086669173
-        },
-        "position": {
-          "x": 0,
-          "y": 8.347467770640504,
-          "z": 5.310254166175774
-        },
-        "scale": 1,
-        "crop": {
-          "xMin": "29",
-          "xMax": "74",
-          "yMin": "54",
-          "yMax": "94",
-          "zMin": "21",
-          "zMax": "67",
-          "enabled": true,
-          "showHelper": true
-        },
-        "assetType": "gaussian",
-        "material": {
-          "color": "#d4d4d8",
-          "roughness": "0.4",
-          "metalness": "0.1",
-          "wireframe": false
-        }
-      },
-      "splatCount": 186805
-    },
-    {
-      "id": "lego_30k_clean",
-      "name": "Lego - Cleaned Gaussian Splat",
-      "method": "splatfacto",
-      "step": "30,000 iterations - opacity and spatial-support filtered",
-      "timestamp": "2026-10-31",
-      "splat": "models/lego_30k_clean_dense_components/splat.ply",
-      "splatCount": 51209,
-      "defaultAsset": "gaussian",
-      "units": "synthetic scene units",
-      "viewState": {
-        "modelId": "lego_30k_clean",
-        "version": 1,
-        "camera": {
-          "position": [
-            -0.004955520347362796,
-            11.023389890630195,
-            3.3249904902607956
-          ],
-          "quaternion": [
-            0.4564166162930876,
-            0.07581077931944566,
-            -0.03906796287279209,
-            0.8856694035516395
-          ],
-          "target": [
-            -0.5886840806891532,
-            15.84355212355203,
-            -0.05976961096754918
-          ],
-          "fov": 50,
-          "near": 0.01,
-          "far": 1000,
-          "zoom": 1
-        },
-        "display": {
-          "grid": false,
-          "speed": "7",
-          "light": "1.2"
-        },
-        "rotation": {
-          "x": 0,
-          "y": 0,
-          "z": 0
-        },
-        "position": {
-          "x": 0,
-          "y": 15,
-          "z": 0
-        },
-        "scale": 1,
-        "crop": {
-          "xMin": "0",
-          "xMax": "100",
-          "yMin": "0",
-          "yMax": "100",
-          "zMin": "0",
-          "zMax": "100",
-          "enabled": true,
-          "showHelper": false
-        },
-        "assetType": "gaussian",
-        "material": {
-          "color": "#d4d4d8",
-          "roughness": "0.4",
-          "metalness": "0.1",
-          "wireframe": false
-        }
-      },
-      "maxCameraDistance": 7.5,
-      "allowPan": false,
-      "movementSpeedScale": 0.07,
-      "maxScreenSpaceSplatSize": 16,
-      "renderPixelRatioScale": 0.85
-    },
-    {
-      "id": "newroom",
-      "name": "New Room",
-      "method": "splatfacto",
-      "step": "30,000 iterations",
-      "timestamp": "2026-11-26",
-      "splat": "models/newroom/splat.ply",
-      "defaultAsset": "gaussian",
-      "units": "uncalibrated reconstruction units",
-      "splatCount": 1399220,
-      "cameraUp": [
-        0,
-        0,
-        1
-      ]
-    },
-    {
-      "id": "hackathon-space-e45c5e",
-      "name": "Hackathon Space",
-      "method": "splatfacto",
-      "timestamp": "2026-12-15",
-      "defaultAsset": "gaussian",
-      "splat": "models/hackathon-space-e45c5e/splat.ply",
-      "units": "uncalibrated reconstruction units",
-      "hosted": "backend",
-      "cameraUp": [
-        0,
-        0,
-        1
-      ]
-    },
-    {
-      "id": "reception-lobby-c6215-8f633f",
-      "name": "Reception Lobby (C6215)",
-      "method": "splatfacto",
-      "timestamp": "2026-12-16",
-      "defaultAsset": "gaussian",
-      "splat": "models/reception-lobby-c6215-8f633f/splat.ply",
-      "units": "uncalibrated reconstruction units",
-      "hosted": "backend",
-      "cameraUp": [
-        0,
-        0,
-        1
-      ]
-    },
-    {
-      "id": "auditorium-c6224-e9a049",
-      "name": "Auditorium (C6224)",
-      "method": "splatfacto",
-      "timestamp": "2026-12-16",
-      "defaultAsset": "gaussian",
-      "splat": "models/auditorium-c6224-e9a049/splat.ply",
-      "units": "uncalibrated reconstruction units",
-      "hosted": "backend",
-      "cameraUp": [
-        0,
-        0,
-        1
-      ]
-    },
-    {
-      "id": "reception-img-3294-60b463",
-      "name": "Reception (IMG_3294)",
-      "method": "splatfacto",
-      "timestamp": "2026-12-16",
-      "defaultAsset": "gaussian",
-      "splat": "models/reception-img-3294-60b463/splat.ply",
-      "units": "uncalibrated reconstruction units",
-      "hosted": "backend",
-      "cameraUp": [
-        0,
-        0,
-        1
-      ]
-    },
-    {
-      "id": "auditorium-img-3295-ef4c45",
-      "name": "Auditorium (IMG_3295)",
-      "method": "splatfacto",
-      "timestamp": "2026-12-16",
-      "defaultAsset": "gaussian",
-      "splat": "models/auditorium-img-3295-ef4c45/splat.ply",
-      "units": "uncalibrated reconstruction units",
-      "hosted": "backend",
-      "cameraUp": [
-        0,
-        0,
-        1
-      ]
-    },
-    {
-      "id": "img-2685-1bdfe2",
-      "name": "IMG_2685",
+      "id": "reception-best-6ca146",
+      "name": "Reception",
       "method": "splatfacto",
       "timestamp": "2026-12-17",
       "defaultAsset": "gaussian",
-      "splat": "models/img-2685-1bdfe2/splat.ply",
+      "splat": "models/reception-best-6ca146/splat.ply",
       "units": "uncalibrated reconstruction units",
       "hosted": "backend",
       "cameraUp": [
@@ -633,28 +322,110 @@
       "viewState": {
         "camera": {
           "position": [
-            0.4996,
-            -3.18163,
-            0.0399
+            -2.05357,
+            -2.18691,
+            -0.13047
           ],
           "quaternion": [
-            -0.510285,
-            -0.443581,
-            -0.489682,
-            -0.550506
+            0.492865,
+            -0.521255,
+            -0.508956,
+            0.475753
           ],
           "target": [
-            0.20316,
-            -3.14341,
-            0.0142
+            -1.75427,
+            -2.2054,
+            -0.15146
           ],
-          "fov": 50,
+          "fov": 80,
           "near": 0.01,
           "far": 1000,
           "zoom": 1
         }
-      }
+      },
+      "boundaryConfig": "boundaries/reception-best-6ca146.json"
+    },
+    {
+      "id": "reception-refined",
+      "name": "Reception Refined",
+      "method": "splatfacto",
+      "timestamp": "2026-12-17",
+      "defaultAsset": "gaussian",
+      "splat": "models/reception-refined/splat.ply",
+      "units": "uncalibrated reconstruction units",
+      "hosted": "backend",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "viewState": {
+        "camera": {
+          "position": [
+            -2.05357,
+            -2.18691,
+            -0.13047
+          ],
+          "quaternion": [
+            0.492865,
+            -0.521255,
+            -0.508956,
+            0.475753
+          ],
+          "target": [
+            -1.75427,
+            -2.2054,
+            -0.15146
+          ],
+          "fov": 80,
+          "near": 0.01,
+          "far": 1000,
+          "zoom": 1
+        }
+      },
+      "boundaryConfig": "boundaries/reception-best-6ca146.json",
+      "splatCount": 3468781
+    },
+    {
+      "id": "auditorium-img-3324-clean-fb9c67",
+      "name": "Auditorium",
+      "method": "splatfacto",
+      "timestamp": "2026-12-17",
+      "defaultAsset": "gaussian",
+      "splat": "models/auditorium-img-3324-clean-fb9c67/splat.ply",
+      "units": "uncalibrated reconstruction units",
+      "hosted": "backend",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "viewState": {
+        "camera": {
+          "position": [
+            4.48103,
+            -1.90923,
+            0.58384
+          ],
+          "quaternion": [
+            0.368736,
+            0.396013,
+            0.615465,
+            0.573071
+          ],
+          "target": [
+            4.2087,
+            -1.92868,
+            0.45952
+          ],
+          "fov": 80,
+          "near": 0.01,
+          "far": 1000,
+          "zoom": 1
+        }
+      },
+      "boundaryConfig": "boundaries/auditorium-img-3324-clean-fb9c67.json"
     }
   ],
-  "latest": "img-2685-1bdfe2"
+  "latest": "auditorium-img-3324-clean-fb9c67"
 }

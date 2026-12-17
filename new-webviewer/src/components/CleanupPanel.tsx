@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Snapshot, ViewerSession } from '../engine/ViewerSession';
+import { EraserLayer } from './EraserLayer';
 import { download } from './SpatialPanel';
 
 const FIELDS = [
@@ -8,6 +10,77 @@ const FIELDS = [
   ['clusterVoxel', 'Clump grouping distance', 0, 1, 0.05, ' m'],
   ['minCluster', 'Smallest clump to keep', 0, 20000, 100, ''],
 ] as const;
+
+/** Brush over blobs to erase them; kept out of the library until it is saved as a new model. */
+function Eraser({ session, snapshot }: { session: ViewerSession; snapshot: Snapshot }) {
+  const [on, setOn] = useState(false);
+  const [radius, setRadius] = useState(40);
+  const [bigOnly, setBigOnly] = useState(false);
+  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
+  const { strokes, erased, saving } = snapshot.eraser;
+  const ready = snapshot.status === 'ready';
+
+  useEffect(() => {
+    const undo = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || (e.target as HTMLElement).closest?.('input:not([type=range]):not([type=checkbox])')) return;
+      e.preventDefault();
+      session.undoErase();
+    };
+    window.addEventListener('keydown', undo);
+    return () => window.removeEventListener('keydown', undo);
+  }, [session]);
+
+  const save = async () => {
+    const name = prompt('Name of the cleaned model', `${session.modelName ?? 'Model'} (erased)`)?.trim();
+    if (!name) return;
+    const id = await session.saveErased(name);
+    if (id) setSaved({ id, name });
+  };
+
+  return (
+    <>
+      {on && ready && !saving && createPortal(<EraserLayer session={session} radius={radius} minSize={bigOnly ? 0.15 : 0} />, document.querySelector('.ns-viewer')!)}
+      <h2>Eraser brush</h2>
+      <button className={on ? '' : 'ns-primary'} aria-pressed={on} disabled={!ready || !!saving} onClick={() => setOn(!on)}>
+        {on ? 'Stop erasing' : 'Erase by hand'}
+      </button>
+      {on && <small>Left-drag over blobs to erase them. Right-drag turns the view, the wheel zooms, Ctrl+Z undoes.</small>}
+      <label>
+        <span>Brush size<b>{radius * 2} px</b></span>
+        <input type="range" min={8} max={200} step={2} value={radius} onChange={(e) => setRadius(Number(e.target.value))} />
+      </label>
+      <label className="ns-check">
+        <input type="checkbox" checked={bigOnly} onChange={(e) => setBigOnly(e.target.checked)} />
+        Keep small splats (erase only large, blurry ones)
+      </label>
+      {bigOnly ? (
+        <small className="ns-warn">Small shards stay. Untick this to erase everything under the brush.</small>
+      ) : (
+        <small>Erases everything under the brush, at every depth. Turn the view so no wall or furniture is behind it.</small>
+      )}
+      {strokes > 0 && (
+        <>
+          <small>{erased.toLocaleString()} splats erased in {strokes} stroke{strokes > 1 ? 's' : ''}.</small>
+          <div className="ns-row">
+            <button disabled={!!saving} onClick={() => session.undoErase()}>Undo</button>
+            <button disabled={!!saving} onClick={() => session.undoErase(true)}>Undo all</button>
+          </div>
+          <div className="ns-row">
+            {session.canSaveErased && <button className="ns-primary" disabled={!!saving} onClick={() => void save()}>{saving ?? 'Save as new model'}</button>}
+            <button
+              disabled={!!saving}
+              onClick={() => void session.erasedFile().then((file) => file && download(file.blob, file.name))}
+            >
+              {session.canSaveErased ? 'Download copy' : (saving ?? 'Download copy')}
+            </button>
+          </div>
+        </>
+      )}
+      {saved && session.hidesBlobs && <small className="ns-warn">The outer blobs Automate hides here will show again in the new model. Run Automate on it too.</small>}
+      {saved && <small>Saved. <a href={`viewer.html?edit=1&model=${encodeURIComponent(saved.id)}`}>Open “{saved.name}”</a></small>}
+    </>
+  );
+}
 
 export function CleanupPanel({ session, snapshot }: { session: ViewerSession; snapshot: Snapshot }) {
   const [values, setValues] = useState({ minOpacity: 0, maxSize: 1.5, clusterVoxel: 0.25, minCluster: 700 });
@@ -43,7 +116,8 @@ export function CleanupPanel({ session, snapshot }: { session: ViewerSession; sn
   const result = cleanup.result;
   return (
     <aside className="ns-panel" aria-label="Cleanup">
-      <h2>Cleanup</h2>
+      <Eraser session={session} snapshot={snapshot} />
+      <h2>Automatic cleanup</h2>
       <small>Your file is never modified. Preview marks removed splats in red.</small>
       {FIELDS.map(([key, label, min, max, step, unit]) => (
         <label key={key}>

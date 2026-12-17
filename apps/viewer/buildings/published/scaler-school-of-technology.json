@@ -1,0 +1,315 @@
+{
+ "version": 1,
+ "id": "scaler-school-of-technology",
+ "name": "New SAC",
+ "description": "New Student Activity Centre, IIT Bombay.",
+ "floors": [
+  {
+   "id": "ground",
+   "name": "Ground Floor",
+   "height": 4.5,
+   "start": {
+    "instanceId": "reception",
+    "view": {
+     "position": {
+      "x": -2.05357,
+      "y": -2.18691,
+      "z": -0.13047
+     },
+     "target": {
+      "x": -1.75427,
+      "y": -2.2054,
+      "z": -0.15146
+     }
+    }
+   }
+  },
+  {
+   "id": "first",
+   "name": "First Floor",
+   "height": 4.5,
+   "start": {
+    "instanceId": "seminar",
+    "view": {
+     "position": {
+      "x": -0.07459715735483165,
+      "y": -0.23412028166294105,
+      "z": 0.023149916860847157
+     },
+     "target": {
+      "x": -0.08542156912377998,
+      "y": -0.19999741229621154,
+      "z": 0.022024901261015143
+     }
+    }
+   }
+  },
+  {
+   "id": "second",
+   "name": "Second Floor",
+   "height": 4.5,
+   "start": null
+  },
+  {
+   "id": "third",
+   "name": "Third Floor",
+   "height": 4.5,
+   "start": null
+  }
+ ],
+ "instances": [
+  {
+   "id": "reception",
+   "modelId": "reception-best-6ca146",
+   "floorId": "ground",
+   "name": "Reception",
+   "x": 0,
+   "y": 0,
+   "rotation": 0,
+   "scale": 1,
+   "tiltX": 0,
+   "tiltZ": 0,
+   "visible": true,
+   "locked": false,
+   "footprint": null,
+   "description": "",
+   "aliases": []
+  },
+  {
+   "id": "auditorium",
+   "modelId": "auditorium-img-3324-clean-fb9c67",
+   "floorId": "ground",
+   "name": "Auditorium",
+   "x": 9.6,
+   "y": 5.8,
+   "rotation": 7,
+   "scale": 1,
+   "tiltX": 0,
+   "tiltZ": 0,
+   "visible": true,
+   "locked": false,
+   "footprint": null,
+   "description": "",
+   "aliases": []
+  },
+  {
+   "id": "lobby",
+   "modelId": "img2990",
+   "floorId": "ground",
+   "name": "Lobby",
+   "x": 32.6,
+   "y": -5.5,
+   "rotation": -90,
+   "scale": 1,
+   "tiltX": 0,
+   "tiltZ": 0,
+   "visible": true,
+   "locked": false,
+   "footprint": null,
+   "description": "",
+   "aliases": []
+  },
+  {
+   "id": "lab",
+   "modelId": "img2988",
+   "floorId": "second",
+   "name": "Innovation Lab",
+   "x": 17,
+   "y": -3.5,
+   "rotation": 90,
+   "scale": 1,
+   "tiltX": 0,
+   "tiltZ": 0,
+   "visible": true,
+   "locked": false,
+   "footprint": null,
+   "description": "",
+   "aliases": []
+  },
+  {
+   "id": "living",
+   "modelId": "kitchen_30k",
+   "floorId": "third",
+   "name": "Living Room",
+   "x": 10,
+   "y": -4,
+   "rotation": 0,
+   "scale": 0.75,
+   "tiltX": 0,
+   "tiltZ": 0,
+   "visible": true,
+   "locked": false,
+   "footprint": null,
+   "description": "",
+   "aliases": []
+  },
+  {
+   "id": "seminar",
+   "modelId": "auditorium_30k_room_only",
+   "floorId": "first",
+   "name": "Seminar Hall",
+   "x": 13,
+   "y": -4,
+   "rotation": 0,
+   "scale": 1,
+   "tiltX": 0,
+   "tiltZ": 0,
+   "visible": true,
+   "locked": false,
+   "footprint": null,
+   "description": "",
+   "aliases": []
+  }
+ ],
+ "connections": [
+  {
+   "id": "to-auditorium",
+   "type": "door",
+   "from": {
+    "instanceId": "reception",
+    "poiId": "poi_7447c6cd-0081-4bc2-8d07-31248f661ba2",
+    "view": null
+   },
+   "to": {
+    "instanceId": "auditorium",
+    "poiId": "poi_4dab1749-285e-463d-865b-36c95373d2e2",
+    "view": {
+     "position": {
+      "x": 4.490712369918824,
+      "y": -1.9367791926860818,
+      "z": -0.1214037724641198
+     },
+     "target": {
+      "x": 3.787927079431485,
+      "y": -1.990855573647459,
+      "z": -0.4576060321278478
+     }
+    }
+   },
+   "twoWay": true,
+   "label": "",
+   "reach": 2.5
+  },
+  {
+   "id": "to-lobby",
+   "type": "door",
+   "from": {
+    "instanceId": "reception",
+    "poiId": "poi_dfec192a-4b78-422f-8c68-b44f7dd12e13",
+    "view": null
+   },
+   "to": {
+    "instanceId": "lobby",
+    "poiId": "poi_003efafd-65c6-4d56-b243-725b31794ad7",
+    "view": {
+     "position": {
+      "x": 0.4107410061359402,
+      "y": 0.7831572246551518,
+      "z": 0.03651085393751
+     },
+     "target": {
+      "x": 0.46803562832946516,
+      "y": 0.9118430530487575,
+      "z": 0.007851713365037902
+     }
+    }
+   },
+   "twoWay": true,
+   "label": "",
+   "reach": 2.5
+  },
+  {
+   "id": "to-lab",
+   "type": "elevator",
+   "from": {
+    "instanceId": "reception",
+    "poiId": "poi_104bafbb-7e03-4a19-a34a-8977a0355766",
+    "view": null
+   },
+   "to": {
+    "instanceId": "lab",
+    "poiId": "entrance",
+    "view": {
+     "position": {
+      "x": -0.02,
+      "y": -0.12,
+      "z": -0.04
+     },
+     "target": {
+      "x": -0.02,
+      "y": 0.3,
+      "z": -0.05
+     }
+    }
+   },
+   "twoWay": true,
+   "label": "",
+   "reach": 2.5
+  },
+  {
+   "id": "to-living",
+   "type": "elevator",
+   "from": {
+    "instanceId": "reception",
+    "poiId": "poi_8679b4bf-df74-4f53-8f6c-f0a236e8af9c",
+    "view": null
+   },
+   "to": {
+    "instanceId": "living",
+    "poiId": "poi_9ed8fbb5-cc64-477d-9915-55ad645b8390",
+    "view": null
+   },
+   "twoWay": true,
+   "label": "",
+   "reach": 2.5
+  },
+  {
+   "id": "lift",
+   "type": "elevator",
+   "from": {
+    "instanceId": "reception",
+    "poiId": "poi_f97682d7-38c0-4dbb-b22f-3b193d79ba0a",
+    "view": null
+   },
+   "to": {
+    "instanceId": "seminar",
+    "poiId": "e1",
+    "view": {
+     "position": {
+      "x": -0.07459715735483165,
+      "y": -0.23412028166294105,
+      "z": 0.023149916860847157
+     },
+     "target": {
+      "x": -0.08542156912377998,
+      "y": -0.19999741229621154,
+      "z": 0.022024901261015143
+     }
+    }
+   },
+   "twoWay": true,
+   "label": "",
+   "reach": 2.5
+  }
+ ],
+ "start": {
+  "instanceId": "reception",
+  "view": {
+   "position": {
+    "x": -2.05357,
+    "y": -2.18691,
+    "z": -0.13047
+   },
+   "target": {
+    "x": -1.75427,
+    "y": -2.2054,
+    "z": -0.15146
+   }
+  }
+ },
+ "poiAliases": {},
+ "rev": 3,
+ "createdAt": "2026-12-17T07:16:55Z",
+ "updatedAt": "2026-12-17T10:36:31Z",
+ "publishedAt": "2026-12-17T10:36:49Z"
+}

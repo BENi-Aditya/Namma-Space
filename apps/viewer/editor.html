@@ -11,10 +11,10 @@ button.on-accept{background:#14532d;border-color:#35d07f}button.on-reject{backgr
 #stages{list-style:none;padding:0;margin:10px 0;font-size:12px;line-height:1.7}#stages li{display:flex;gap:8px}#stages b{width:14px}
 @media(max-width:900px){.layout{grid-template-columns:1fr}}
 </style></head><body>
-<header><a class="brand" href="./">TERRA SPACE</a><nav><a id="back" href="./">← Model Editor</a><a href="./">Models</a><a id="view" href="./">Open in viewer ↗</a></nav></header>
+<header><a class="brand" href="./">TERRA SPACE</a><nav><a id="back" href="./">← Model Editor</a><a href="models.html">Models</a><a id="view" href="./">Open in viewer ↗</a></nav></header>
 <main>
-<div class="intro"><div><span class="eyebrow">Model editor / Spatial understanding</span><h1 id="title">Loading…</h1><p>Automate proposes a floor plan, walkable area, obstacles, rooms and routes from the scan. Nothing changes until you approve it.</p></div>
-<button class="primary" id="automate" disabled>Automate</button></div>
+<div class="intro"><div><span class="eyebrow">Model editor / Spatial understanding</span><h1 id="title">Loading…</h1><p>Automate removes fog and blobs around the building and proposes a floor plan, walkable area, obstacles, rooms and routes from the scan. Nothing changes until you approve it.</p></div>
+<div class="row"><a class="button" id="erase" href="./">Eraser brush</a><button class="primary" id="automate" disabled>Automate</button></div></div>
 <div id="message" role="status"></div>
 <div class="layout">
   <aside>

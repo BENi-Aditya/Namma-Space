@@ -21,7 +21,7 @@ from . import analysis as an
 from .pipeline import NAMES, Run, model_entry, read_json, write_json
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-COMPONENTS = ['floor_plan', 'walkable', 'collision', 'rooms', 'graph']
+COMPONENTS = ['cleanup', 'floor_plan', 'walkable', 'collision', 'rooms', 'graph']
 PROCESSES = {}
 
 
@@ -86,7 +86,7 @@ def regenerate(app, model_id, run_id, stage, params=None):
         raise ValueError('This run is still processing.')
     if params:
         limits = {'obstacle_weight': (0.5, 20), 'floor_weight': (0.05, 5), 'fill_holes': (0, 1.5),
-                  'margin': (0, 0.5), 'narrowest': (0, 0.8), 'room_core': (0.3, 3)}
+                  'margin': (0, 0.5), 'narrowest': (0, 0.8), 'room_core': (0.3, 3), 'blob_margin': (0, 3)}
         result = read_json(path / 'result.json')
         for key, value in params.items():
             low, high = limits.get(key, (None, None))
@@ -221,6 +221,8 @@ def approve(app, model_id, run_id, accepted, review):
     found = read_json(path / 'result.json')['components']
     if 'walkable' in accepted and found['walkable'].get('unusable'):
         raise ValueError(found['walkable']['warnings'][0] + ' It cannot be approved.')
+    if 'cleanup' in accepted and (found.get('cleanup', {}).get('unusable') or not (path / 'hidden.json').is_file()):
+        raise ValueError('This run has no blob removal to approve. Run Automate again.')
     write_json(path / 'review.json', review)
     run = Run(app, model_id, run_id)
     folder = base(app, model_id)
@@ -241,6 +243,11 @@ def approve(app, model_id, run_id, accepted, review):
         write_json(target / 'boundary.json', boundary_file(run, walk, grid_now))
         config['boundary'] = f'spatial/{model_id}/versions/v{number}/boundary.json'
         config['walkable_m2'] = round(float(walk.sum()) * an.CELL ** 2, 1)
+    if 'cleanup' in accepted:
+        # a list of splats to hide: the model file itself is never changed
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path / 'hidden.json', target / 'hidden.json')
+        config['hidden'] = f'spatial/{model_id}/versions/v{number}/hidden.json'
     if 'floor_plan' in accepted:
         c = components['floor_plan']
         config['floorPlan'] = {'outline': c['outline'], 'width_m': c['width_m'], 'depth_m': c['depth_m']}

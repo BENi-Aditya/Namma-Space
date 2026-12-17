@@ -1,0 +1,23 @@
+{
+ "buildings": [
+  {
+   "id": "scaler-school-of-technology",
+   "name": "New SAC",
+   "description": "New Student Activity Centre, IIT Bombay.",
+   "floors": 4,
+   "spaces": 6,
+   "models": [
+    "auditorium-img-3324-clean-fb9c67",
+    "auditorium_30k_room_only",
+    "img2988",
+    "img2990",
+    "kitchen_30k",
+    "reception-best-6ca146"
+   ],
+   "updatedAt": "2026-12-17T10:36:31Z",
+   "publishedAt": "2026-12-17T10:36:49Z",
+   "publishedRev": 3,
+   "rev": 3
+  }
+ ]
+}

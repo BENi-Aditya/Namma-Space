@@ -88,7 +88,8 @@ describe('WebXrPoseSource', () => {
     const source = new WebXrPoseSource(overlay);
     await source.start();
     expect(xr.requested[0].mode).toBe('immersive-ar');
-    expect(xr.requested[0].init.optionalFeatures).toEqual(expect.arrayContaining(['local-floor', 'dom-overlay']));
+    expect(xr.requested[0].init.optionalFeatures).toEqual(expect.arrayContaining(['local-floor']));
+    expect(xr.requested[0].init.requiredFeatures).toContain('dom-overlay');
     expect(xr.requested[0].init.domOverlay.root).toBe(overlay);
     expect(xr.spaces).toEqual(['local-floor']);
     expect(source.floorTracked).toBe(true);

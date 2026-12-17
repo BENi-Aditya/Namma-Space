@@ -99,6 +99,11 @@ export class CameraController {
   // ---- user input ---------------------------------------------------------
 
   /** Drag by screen pixels. */
+  /** Stop where the camera is now, dropping any motion still in progress. */
+  halt() {
+    for (const s of [...this.anchor, this.yaw, this.pitch, this.distance, this.fov]) s.reset(s.value);
+  }
+
   rotate(dx: number, dy: number) {
     this.userTookOver();
     this.onUserInput?.('rotate');

@@ -29,9 +29,9 @@ def package(destination):
         if not asset.startswith('models/') or '..' in Path(asset).parts or not source_asset.is_file():
             raise ValueError(f'Missing or unsafe asset: {asset}')
     destination.mkdir(parents=True)
-    for name in ['index.html', 'viewer.html', 'editor.html', 'editor.js', 'automation-worker.js', 'studio.css', 'gallery.js', 'models.json', 'backend.json', 'THIRD_PARTY_NOTICES.md']:
+    for name in ['index.html', 'models.html', 'viewer.html', 'super-editor.html', 'editor.html', 'editor.js', 'automation-worker.js', 'studio.css', 'gallery.js', 'models.json', 'backend.json', 'THIRD_PARTY_NOTICES.md']:
         shutil.copy2(source / name, destination / name)
-    for folder in ['viewer-assets', 'vendor']:
+    for folder in ['viewer-assets', 'vendor', 'home']:
         shutil.copytree(source / folder, destination / folder, symlinks=False)
     for folder in ['boundaries', 'pois']:
         if (source / folder).is_dir():
@@ -43,6 +43,26 @@ def package(destination):
     # only approved spatial setups are published, never the working runs
     if (source / 'spatial').is_dir():
         shutil.copytree(source / 'spatial', destination / 'spatial', symlinks=False, ignore=shutil.ignore_patterns('runs'))
+    # published buildings whose every model is on the site, and what was measured for those models
+    included = {m['id'] for m in data['models']}
+    shown = []
+    for path in sorted((source / 'buildings/published').glob('*.json')):
+        building = json.loads(path.read_text(encoding='utf-8'))
+        if path.name == 'index.json' or not {i['modelId'] for i in building['instances'] if i['visible']} <= included:
+            continue
+        (destination / 'buildings/published').mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, destination / 'buildings/published' / path.name)
+        if path.with_suffix('.webp').is_file():
+            shutil.copy2(path.with_suffix('.webp'), destination / 'buildings/published' / f'{path.stem}.webp')
+        shown.append(building['id'])
+    index = source / 'buildings/published/index.json'
+    if shown:
+        listed = [b for b in json.loads(index.read_text(encoding='utf-8'))['buildings'] if b['id'] in shown]
+        (destination / 'buildings/published/index.json').write_text(json.dumps({'buildings': listed}, indent=1) + '\n', encoding='utf-8')
+    for path in (source / 'buildings/spaces').glob('*'):
+        if path.stem in included and path.suffix in ('.json', '.pts', '.webp'):
+            (destination / 'buildings/spaces').mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, destination / 'buildings/spaces' / path.name)
     for asset in assets:
         source_asset = resolve_asset_path(source, asset)
         target = destination / asset
@@ -72,7 +92,7 @@ def package(destination):
     for name in ['viewer.html','gallery.js']:
         path=destination/name
         path.write_text(path.read_text(encoding='utf-8').replace("fetch('models.json',", "fetch('models.json?v=" + version + "',"), encoding='utf-8')
-    for name in ['index.html','viewer.html']:
+    for name in ['index.html','models.html','viewer.html']:
         path=destination/name
         path.write_text(path.read_text(encoding='utf-8').replace('href="studio.css"','href="studio.css?v='+revision[:12]+'"').replace('src="gallery.js"','src="gallery.js?v='+revision[:12]+'"'), encoding='utf-8')
     (destination / '.nojekyll').touch()

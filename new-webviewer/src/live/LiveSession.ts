@@ -6,6 +6,7 @@
  * Framework-free. React reads `getSnapshot()` and re-renders a few times a second at most; the
  * per-frame work (transform, smoothing, camera, marker) never touches React.
  */
+import { drawGuide } from './cameraGuide';
 import type { Poi } from '../navigation/poi';
 import type { NavigationState, Navigator } from '../navigation/navigator';
 import type { Vec3Tuple } from '../utils/math';
@@ -28,6 +29,10 @@ export interface LiveHost {
   snap(point: Vec3Tuple): Vec3Tuple | null;
   /** Put the viewer's camera at an eye pose; `feet` is where guidance counts the visitor to be. */
   setView(eye: Vec3Tuple, yaw: number, pitch: number, feet: Vec3Tuple, fov?: number): void;
+  /** Keep live tracking alive while another space is loaded (a scene reset must not end it). */
+  holdLive(on: boolean): void;
+  /** The camera's eye pose now: where the viewer put the visitor (after entering a space). */
+  currentPose(): { eye: Vec3Tuple; yaw: number };
   /** Lighter drawing while a phone is tracking, so frames keep up with the movement. */
   setPerformance(on: boolean): void;
   /** Free the camera from the mouse, keys and collision while live; and give it back. */
@@ -45,7 +50,7 @@ export interface LiveHost {
   requestFrame(): void;
 }
 
-export type LivePhase = 'off' | 'setup' | 'starting' | 'aligning' | 'tracking' | 'arrived';
+export type LivePhase = 'off' | 'setup' | 'starting' | 'aligning' | 'tracking' | 'arrived' | 'transition';
 
 export interface ScaleCheck {
   measured: number;
@@ -85,6 +90,10 @@ export interface LiveSnapshot {
   straying: boolean;
   reroutes: number;
   floorTracked: boolean;
+  /** A building: the destination and the doors come from the building's journey. */
+  campus: boolean;
+  /** Where the user is going next in a building (a door or the destination), for the interface. */
+  entering: string;
 }
 
 const NO_SUPPORT: Support = { state: 'checking', message: 'Checking this device…' };
@@ -123,11 +132,14 @@ const INITIAL: LiveSnapshot = {
   straying: false,
   reroutes: 0,
   floorTracked: true,
+  campus: false,
+  entering: '',
 };
 
 export class LiveSession {
   private snapshot = INITIAL;
   private listeners = new Set<() => void>();
+  private guideCanvas: HTMLCanvasElement | null = null;
   private source: PoseSource | null = null;
   private detach: (() => void)[] = [];
   private transform: XrToModel | null = null;
@@ -145,6 +157,10 @@ export class LiveSession {
   private feet: Vec3Tuple | null = null;
   private startFeet: Vec3Tuple = [0, 0, 0];
   private hasStart = false;
+  /** In a building the journey owns the destination, and doors hand over to the next space. */
+  campus = false;
+  /** The current leg ends at a door, not at the destination: reaching it is not arriving. */
+  expectDoor = false;
   /** A facing the user set on the map; otherwise the way the route leaves the start. */
   private facingOverride: number | null = null;
   private floorY: number | null = null;
@@ -191,7 +207,7 @@ export class LiveSession {
     if (this.active || !this.host.ready()) return;
     this.host.beginLive();
     const unit = this.host.unitsPerMeter();
-    this.set({ ...INITIAL, phase: 'setup', unitsPerMeter: unit, support: NO_SUPPORT });
+    this.set({ ...INITIAL, phase: 'setup', unitsPerMeter: unit, support: NO_SUPPORT, campus: this.campus });
     this.startFeet = this.host.currentFeet();
     this.hasStart = false;
     const dest = destinationId ?? this.host.navigator.get().destination;
@@ -315,9 +331,10 @@ export class LiveSession {
     const s = this.snapshot;
     if (s.phase !== 'setup' || !s.destinationId || !this.hasStart) return;
     if (s.error) return;
-    const overlay = this.host.overlay();
-    if (mode === 'webxr' && (!overlay || s.support.state !== 'ok')) {
-      this.set({ error: s.support.message });
+    const overlay = mode === 'webxr' ? this.host.overlay()?.querySelector<HTMLElement>('.ns-live-overlay') : null;
+    this.guideCanvas = overlay?.querySelector<HTMLCanvasElement>('.ns-ar-guide') ?? null;
+    if (mode === 'webxr' && (!overlay || !this.guideCanvas || s.support.state !== 'ok')) {
+      this.set({ error: s.support.state === 'ok' ? 'Camera overlay unavailable. Reopen directions.' : s.support.message });
       return;
     }
     const source = mode === 'webxr' ? new WebXrPoseSource(overlay!) : new SimulatedPoseSource();
@@ -347,6 +364,7 @@ export class LiveSession {
   }
 
   private cleanupSource() {
+    this.guideCanvas = null;
     this.host.setPerformance(false);
     this.detach.forEach((d) => d());
     this.detach = [];
@@ -441,7 +459,7 @@ export class LiveSession {
 
   /**
    * Facing the wrong way is the commonest reason the twin and the room disagree. The user turns
-   * to face along the blue line and taps: the position stays, the rotation is set so that the way
+   * to face along the planned route and taps: the position stays, the rotation is set so that the way
    * the phone points is the way the route goes from here.
    */
   alignDirection() {
@@ -450,7 +468,7 @@ export class LiveSession {
     const feet = this.feet;
     if (this.snapshot.phase !== 'tracking' || !sample || !t || !feet || sample.missing || sample.emulated) return;
     if (Math.abs(sample.heading.pitch) > 60) {
-      this.flash('Hold the phone upright, looking ahead along the blue line, then tap Align direction.', true);
+      this.flash('Hold the phone upright, looking ahead along the planned route, then tap Align direction.', true);
       return;
     }
     const unit = t.scale;
@@ -535,7 +553,9 @@ export class LiveSession {
   // ---- frames ---------------------------------------------------------------
 
   private onSample(sample: PoseSample) {
-    this.latest = sample;
+    const canvas = this.guideCanvas;
+    canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    this.latest = sample.view ? { ...sample, view: undefined } : sample;
     const phase = this.snapshot.phase;
     if (phase === 'aligning' || phase === 'starting') {
       const verdict = this.monitor.update({ t: sample.t, emulated: sample.emulated, missing: sample.missing, x: sample.position[0], z: sample.position[2] });
@@ -574,6 +594,9 @@ export class LiveSession {
     const fov = sample.fov ? (landscape ? sample.fov.horizontal : sample.fov.vertical) : undefined;
     this.host.setView([x, y, z], yaw, pitch, [x, feetY, z], fov);
     this.host.route.setUser(feet, yaw);
+    if (sample.view && this.guideCanvas && this.snapshot.phase === 'tracking' && !this.snapshot.straying && !sample.missing && !sample.emulated) {
+      drawGuide(this.guideCanvas, sample.view, t, this.path, this.snapshot.guidance?.segment ?? 0, feet, this.host.pois(), this.snapshot.destinationId);
+    }
     this.host.requestFrame();
   }
 
@@ -584,6 +607,11 @@ export class LiveSession {
     const nav = this.host.navigator;
     nav.update();
     const state: NavigationState = nav.get();
+    if (this.campus && state.destination && state.destination !== this.snapshot.destinationId) {
+      // a new leg of the journey (the next door, or the destination in a new space)
+      this.set({ destinationId: state.destination, destinationName: state.name });
+      this.planCount = -1;
+    }
     if (nav.planCount !== this.planCount) {
       this.planCount = nav.planCount;
       this.path = nav.plannedPath;
@@ -601,7 +629,101 @@ export class LiveSession {
       this.lastKey = key;
       this.set({ guidance: g, straying: state.straying, routeMetres: g.remaining });
     }
-    if (g.arrived) this.set({ phase: 'arrived', message: `You have arrived at ${this.snapshot.destinationName}.` });
+    if (g.arrived && !this.expectDoor) this.set({ phase: 'arrived', message: `You have arrived at ${this.snapshot.destinationName}.` });
+  }
+
+  // ---- buildings --------------------------------------------------------------
+
+  /** The journey ended here (a whole space was the destination). */
+  arrive(name: string) {
+    if (this.snapshot.phase !== 'tracking') return;
+    this.host.navigator.stop();
+    this.set({ phase: 'arrived', destinationName: name, message: `You have arrived at ${name}.` });
+  }
+
+  /** The destination changed outside (the journey's next leg, or another room was opened). */
+  syncDestination() {
+    if (this.snapshot.phase !== 'setup') return;
+    // a room was loaded since: the camera belongs to live navigation again
+    this.host.beginLive();
+    const dest = this.host.navigator.get().destination;
+    if (!dest) return;
+    const poi = this.host.pois().find((p) => p.id === dest);
+    if (!poi) return;
+    this.set({ destinationId: dest, destinationName: poi.name });
+    this.preview();
+  }
+
+  /** The visitor is in another room: the start spot belonged to the last one. */
+  resetStart() {
+    if (this.snapshot.phase !== 'setup') return;
+    this.hasStart = false;
+    this.facingOverride = null;
+    this.path = [];
+    this.host.route.clear();
+    this.set({ start: null, path: [], instructions: [], routeMetres: 0, facing: '', error: null });
+  }
+
+  /**
+   * A door is being walked through and the next space is loading. Tracking carries on in the
+   * background; nothing moves the camera until `rebase`.
+   */
+  suspend(entering = '') {
+    if (this.snapshot.phase !== 'tracking' && this.snapshot.phase !== 'arrived') return;
+    this.host.holdLive(true);
+    this.host.route.clear();
+    this.host.route.setUser(null, 0);
+    this.feet = null;
+    this.floorY = null;
+    this.set({ phase: 'transition', entering, guidance: null, straying: false, message: null });
+  }
+
+  /**
+   * The new space is on screen and the viewer has put the visitor at its door. The phone is where
+   * the visitor really stands, so this pose becomes the anchor between the phone's space and the
+   * new space's, with the new space's scale.
+   */
+  rebase() {
+    const sample = this.latest;
+    if (this.snapshot.phase !== 'transition' || !this.source) return;
+    if (!sample || sample.missing || sample.emulated) {
+      this.flash('Tracking is not steady yet. Stand still at the door for a moment.', true);
+      return;
+    }
+    const pose = this.host.currentPose();
+    this.host.holdLive(false);
+    this.host.beginLive();
+    if (this.source.kind === 'webxr') this.host.setPerformance(true);
+    const unit = this.host.unitsPerMeter();
+    const feet = this.host.currentFeet();
+    this.startFeet = feet;
+    // stairs or a lift may have changed the phone's height: the floor is the same distance below it
+    this.xrFloorY = sample.position[1] - this.phoneHeight;
+    this.transform = calibrateFromHeading({
+      anchor: { xr: sample.position, model: feet },
+      deviceYaw: sample.heading.yaw,
+      modelYaw: pose.yaw,
+      scale: unit,
+      xrFloorY: this.xrFloorY,
+    });
+    this.anchor = { xr: sample.position, model: feet };
+    this.feet = feet;
+    this.floorY = null;
+    this.planCount = -1;
+    this.path = [];
+    this.lastKey = '';
+    this.resetFilters();
+    this.monitor.reset();
+    this.jumps = 0;
+    const nav = this.host.navigator;
+    nav.offRoute = LIVE_OFF_ROUTE;
+    nav.strayDelay = LIVE_STRAY_MS;
+    nav.onReroute = () => {
+      this.set({ reroutes: this.snapshot.reroutes + 1 });
+      this.flash('You left the route: a new one was planned.');
+    };
+    this.set({ phase: 'tracking', unitsPerMeter: unit, entering: '', error: null, message: null, scaleCheck: null });
+    this.applySample(sample);
   }
 
   // ---- ending ---------------------------------------------------------------
@@ -662,10 +784,11 @@ export class LiveSession {
     this.host.navigator.onReroute = null;
     this.host.route.clear();
     this.host.route.setUser(null, 0);
+    this.host.holdLive(false);
     this.host.endLive();
     this.planCount = -1;
     this.lastKey = '';
-    this.set({ ...INITIAL });
+    this.set({ ...INITIAL, campus: this.campus });
   }
 
 }

@@ -1,0 +1,211 @@
+{
+ "version": 2,
+ "modelId": "reception-best-6ca146",
+ "frame": "model",
+ "pois": [
+  {
+   "id": "poi_dfec192a-4b78-422f-8c68-b44f7dd12e13",
+   "name": "Lobby 1",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 3.923707474845221,
+    "y": 0.5440835929425906,
+    "z": -0.49587739958926635
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:13:27.982432700Z",
+   "updatedAt": "2026-12-17T06:13:27.982432700Z"
+  },
+  {
+   "id": "poi_88a96bb5-52ef-40c7-a2d4-6249f715bc6c",
+   "name": "Audi entrance 2, Restricted",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 4.792037305773513,
+    "y": -0.18500910494662626,
+    "z": -0.1582175564102256
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:13:59.069390300Z",
+   "updatedAt": "2026-12-17T06:13:59.069390300Z"
+  },
+  {
+   "id": "poi_cd64d6ef-1fc6-40a7-a119-3673ce6789d6",
+   "name": "Audi entrance 3, Restricted",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 6.025053222413392,
+    "y": -0.17559789617590701,
+    "z": -0.1396768657776094
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:14:24.564603500Z",
+   "updatedAt": "2026-12-17T06:14:24.564603500Z"
+  },
+  {
+   "id": "poi_f97682d7-38c0-4dbb-b22f-3b193d79ba0a",
+   "name": "Lift Area",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -3.297701255434526,
+    "y": -0.8279259478443819,
+    "z": -0.22477729039652355
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:15:34.094376800Z",
+   "updatedAt": "2026-12-17T06:15:34.094376800Z"
+  },
+  {
+   "id": "poi_167acdc6-0749-47bc-9e5b-60db2a08c7a0",
+   "name": "PWD Washrooms",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -2.7892941250543593,
+    "y": 1.5156704382843316,
+    "z": -0.24168562628723234
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:16:06.709882500Z",
+   "updatedAt": "2026-12-17T06:16:06.709882500Z"
+  },
+  {
+   "id": "poi_dce07267-77a7-406a-ae2b-7f533ef42c24",
+   "name": "Ladies Washrooms",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -2.7795332356704545,
+    "y": 1.9445655197852352,
+    "z": -0.24480150663910238
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:16:19.910814300Z",
+   "updatedAt": "2026-12-17T06:16:19.910814300Z"
+  },
+  {
+   "id": "poi_5a05b113-e286-4987-9d1d-e15fa6a2342a",
+   "name": "Gens Washrooms",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -2.821564524974451,
+    "y": 0.8777173525215372,
+    "z": -0.15889058669333983
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:16:53.189045300Z",
+   "updatedAt": "2026-12-17T06:16:53.189045300Z"
+  },
+  {
+   "id": "poi_18acfdca-cc13-4226-b400-f0c21742d4cc",
+   "name": "Reception",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -0.8102953023372129,
+    "y": -1.9866278984701489,
+    "z": -0.4732906215281606
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:17:51.705482600Z",
+   "updatedAt": "2026-12-17T06:17:51.705482600Z"
+  },
+  {
+   "id": "poi_1d4e9de0-1d95-40dc-b9d8-2a36fc0f336f",
+   "name": "Exit, No entrance, Restricted",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.34490574082559133,
+    "y": -3.464759213126391,
+    "z": 0.03736512122233604
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:19:17.980103200Z",
+   "updatedAt": "2026-12-17T06:19:17.980103200Z"
+  },
+  {
+   "id": "poi_7447c6cd-0081-4bc2-8d07-31248f661ba2",
+   "name": "Auditorium",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 0.6860510600941696,
+    "y": -0.850694350751237,
+    "z": 0.09088233471882384
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:41:31.035719700Z",
+   "updatedAt": "2026-12-17T06:41:31.035719700Z"
+  },
+  {
+   "id": "poi_104bafbb-7e03-4a19-a34a-8977a0355766",
+   "name": "Scaler Innovation Lab",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 5.907449742833467,
+    "y": 0.5742986392395463,
+    "z": -0.13250756453655002
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:48:32.931595100Z",
+   "updatedAt": "2026-12-17T06:48:32.931595100Z"
+  },
+  {
+   "id": "poi_8679b4bf-df74-4f53-8f6c-f0a236e8af9c",
+   "name": "Resting Room",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -2.1276599648314876,
+    "y": 2.976647119838902,
+    "z": -0.07618353713092074
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:50:19.386804900Z",
+   "updatedAt": "2026-12-17T06:50:19.386804900Z"
+  }
+ ]
+}

@@ -1,0 +1,109 @@
+/* Space Concierge, beside the 3D view. Colours come from the building visit. */
+.cg, .cg-journey, .cg-open { --glass: #101013e8; --edge: #ffffff24; color: var(--text); font: 14px/1.45 Inter, system-ui, 'Segoe UI', Arial, sans-serif; }
+.cg button, .cg-journey button, .cg-open { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 6px 13px; font: inherit; color: var(--text); background: #ffffff14; border: 1px solid transparent; border-radius: 9px; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.cg button:hover:not(:disabled), .cg-journey button:hover { background: #ffffff26; }
+.cg button:disabled { opacity: 0.45; cursor: default; }
+.cg :is(button, input, summary):focus-visible, .cg-journey :is(button, summary):focus-visible, .cg-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cg button.cg-go, .cg-journey button.cg-go { color: var(--ink); background: var(--accent); font-weight: 600; }
+.cg button.cg-go:hover:not(:disabled), .cg-journey button.cg-go:hover { background: #ffb469; }
+.cg :is(h2, h3, p, ul, ol), .cg-journey :is(p, ol) { margin: 0; padding: 0; }
+.cg ul { list-style: none; }
+.cg small, .cg-journey small { color: #b4b4bd; font-size: 12px; }
+
+.cg-right { position: absolute; top: 16px; right: 16px; bottom: 92px; z-index: 7; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; width: 350px; pointer-events: none; }
+.cg-right > * { pointer-events: auto; }
+.se-visit .cg-right .cg-open { min-height: 44px; padding: 0 20px; color: var(--ink); background: var(--accent); border-radius: 24px; font-weight: 600; box-shadow: 0 8px 26px #0008; }
+.se-visit .cg-right .cg-open:hover { background: #ffb469; }
+.cg { display: flex; flex-direction: column; gap: 12px; width: 100%; min-height: 0; padding: 18px; background: var(--glass); border: 1px solid var(--edge); border-radius: 18px; backdrop-filter: blur(18px); box-shadow: 0 18px 50px #0009; animation: cg-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes cg-in { from { opacity: 0; transform: translateX(18px); } }
+.cg > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cg > header small { color: var(--accent); font-weight: 600; }
+.cg h2 { font-size: 23px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; }
+.cg > header button { min-height: 32px; padding: 0 8px; background: none; }
+.cg form { display: flex; gap: 6px; }
+.cg input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; font: inherit; font-size: 15px; color: var(--text); background: #00000066; border: 1px solid var(--edge); border-radius: 12px; }
+.cg input::placeholder { color: #a3a3ad; }
+.cg form button { width: 44px; min-height: 44px; padding: 0; border-radius: 12px; }
+.cg > nav { display: flex; gap: 3px; padding: 3px; background: #ffffff12; border-radius: 11px; }
+.cg > nav button { flex: 1; min-height: 30px; background: none; color: #b4b4bd; }
+.cg > nav button[aria-pressed='true'] { color: #fff; background: #ffffff24; }
+.cg-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; gap: 14px; align-content: start; margin-right: -10px; padding-right: 10px; }
+.cg-intro { color: #c9c9d1; }
+.cg-ideas { display: flex; flex-wrap: wrap; gap: 6px; }
+.cg-ideas button { min-height: 32px; padding: 4px 12px; font-size: 13px; border-color: var(--edge); background: none; border-radius: 17px; }
+.cg-reply { display: grid; gap: 8px; }
+.cg-reply > p { font-size: 15px; }
+.cg ul { display: grid; gap: 6px; }
+.cg-place { background: #ffffff0d; border-radius: 12px; overflow: hidden; }
+.cg-place[data-open] { background: #ff9f4317; box-shadow: inset 0 0 0 1px #ff9f4380; }
+.cg button.cg-place-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; width: 100%; padding: 9px 12px; text-align: left; background: none; border-radius: 12px; }
+.cg-place-head i { display: grid; color: var(--accent); }
+.cg-place-head > span:nth-child(2) { display: grid; }
+.cg-place-head strong { font-weight: 500; overflow-wrap: anywhere; }
+.cg-place-head > span:last-child { font-size: 12px; white-space: nowrap; color: #b4b4bd; }
+.cg-place-head > span[data-state='here'] { color: #7fdcab; }
+.cg-place-head > span[data-state='no'] { color: #ffb3a1; }
+.cg-place-body { display: grid; gap: 10px; padding: 0 12px 12px; }
+.cg-place-body p { color: #d2d2d9; }
+.cg ol, .cg-journey ol { display: grid; gap: 4px; padding-left: 20px; color: #d2d2d9; font-size: 13px; }
+.cg ol li::marker, .cg-journey ol li::marker { color: var(--accent); }
+.cg .cg-warn, .cg-journey .cg-warn { color: #ffcb8f; }
+.cg-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.cg-floor { display: grid; gap: 6px; }
+.cg h3 { font-size: 16px; font-weight: 600; }
+.cg summary, .cg-journey summary { cursor: pointer; color: #c9c9d1; }
+.cg-floor summary { padding: 6px 2px; }
+.cg-floor summary span { margin-left: 8px; color: #9b9ba5; font-variant-numeric: tabular-nums; }
+.cg-tours button { display: grid; justify-items: start; justify-content: start; gap: 2px; width: 100%; padding: 12px 14px; text-align: left; border-radius: 12px; }
+.cg-tours strong { font-weight: 500; }
+
+.cg-journey { display: grid; gap: 10px; width: 100%; padding: 15px 16px; background: #0f2347f2; border: 1px solid #3f86ff; border-radius: 18px; box-shadow: 0 14px 40px #0009; animation: cg-in 0.25s; }
+.cg-journey[data-arrived] { background: #0e3323f2; border-color: #35d07f; }
+.cg-journey > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cg-journey header div { display: grid; min-width: 0; }
+.cg-journey header strong { font-size: 18px; font-weight: 600; line-height: 1.25; }
+.cg-journey small { color: #bcd0f5; }
+.cg-journey[data-arrived] small { color: #a9dfc3; }
+.cg-progress { display: flex; gap: 4px; }
+.cg-progress i { flex: 1; height: 4px; border-radius: 2px; background: #ffffff2b; }
+.cg-progress i[data-done] { background: #7fb0ff; }
+.cg-progress i[data-now] { background: linear-gradient(90deg, #7fb0ff 45%, #ffffff2b 45%); }
+.cg-journey[data-arrived] .cg-progress i { background: #35d07f; }
+.cg-now { display: grid; gap: 1px; font-size: 16px; font-weight: 500; }
+.cg-now small { font-weight: 400; font-size: 13px; }
+
+/* the building map, and under it the floor map of the space the visitor is in */
+.se-left { position: absolute; top: 76px; left: 16px; bottom: 92px; z-index: 4; display: flex; flex-direction: column; gap: 10px; width: 250px; pointer-events: none; }
+.se-left > * { pointer-events: auto; flex: none; }
+.se-left .se-vmap { position: static; width: 100%; }
+.se-left .se-vmap > svg { height: 128px; }
+.se-vmap details { margin-top: 4px; }
+.se-vmap summary { padding: 3px 4px; cursor: pointer; font-size: 13px; color: #c9c9d1; }
+.se-vmap details ul { max-height: 150px; }
+.ns-view .se-left .ns-map { position: static; width: 100%; background: #101013d9; border-color: #ffffff1f; border-radius: 16px; animation: none; }
+.ns-view .se-left .ns-map canvas { height: clamp(120px, calc(100vh - 560px), 250px); }
+.ns-view .se-left .ns-map-large { position: fixed; z-index: 8; top: 76px; left: 16px; width: min(560px, calc(100% - 32px)); }
+.ns-view .se-left .ns-map-large canvas { height: min(600px, calc(100vh - 250px)); }
+.se-vmap .se-vroute { fill: none; stroke: #2f80ff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.se-vmap g[data-focus]:not(.se-vme) path { stroke: #fff; stroke-width: 2; fill: #ff9f4355; }
+.se-vpin { fill: #ff4d5e; stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; animation: se-blink 0.8s infinite alternate; }
+.se-visit:has(.cg-right .cg) .ns-poi-card { right: 382px; }
+.se-visit .ns-nav { top: 72px; }
+
+@media (max-width: 1180px) { .cg-right { width: 310px; } .se-visit:has(.cg-right .cg) .ns-poi-card { right: 342px; } }
+@media (max-width: 900px) {
+  .cg-right { top: auto; left: 8px; right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px); width: auto; max-height: 62%; }
+  .cg-right:has(.cg) { z-index: 9; }
+  .cg h2 { font-size: 20px; }
+  .cg { padding: 14px; max-height: 60vh; }
+  .se-left { top: 108px; left: 8px; bottom: auto; width: 168px; max-height: 44%; overflow: auto; }
+  .se-left .se-vmap { bottom: auto; }
+  .se-left .se-vmap header button { font-size: 0; gap: 0; padding: 4px 8px; }
+  .se-left .se-vfloors button { font-size: 12px; padding: 4px; }
+  .se-left .se-vmap > svg { height: 84px; }
+  .se-visit:has(.cg-right .cg) .ns-poi-card { right: 8px; }
+  .se-visit:has(.cg-journey) .se-enter { bottom: auto; top: 46%; }
+  .se-visit .ns-nav { top: 88px; }
+  /* the journey card already says the next turn */
+  .se-visit:has(.cg-journey) .ns-nav { display: none; }
+}

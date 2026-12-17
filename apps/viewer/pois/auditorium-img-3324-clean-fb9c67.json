@@ -1,0 +1,109 @@
+{
+ "version": 2,
+ "modelId": "auditorium-img-3324-clean-fb9c67",
+ "frame": "model",
+ "pois": [
+  {
+   "id": "poi_5346d401-8538-456e-b6fe-98fbddcfc822",
+   "name": "stage entry",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -2.2568401411105485,
+    "y": -3.1709994370081906,
+    "z": -1.0970939494875638
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T05:05:55.830707400Z",
+   "updatedAt": "2026-12-17T05:05:55.830707400Z"
+  },
+  {
+   "id": "poi_8ffc4c32-990b-4071-960f-24fee8749974",
+   "name": "Stage Exit",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -3.3728044064557734,
+    "y": 2.8931985086324143,
+    "z": -1.0466658748681437
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T05:56:53.205053500Z",
+   "updatedAt": "2026-12-17T05:56:53.205053500Z"
+  },
+  {
+   "id": "poi_7440e203-63ac-42ce-83e3-abfba70fcd70",
+   "name": "Stage",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -3.4310270617399645,
+    "y": -0.5765807291195264,
+    "z": -0.9094183024864719
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T05:57:04.205524800Z",
+   "updatedAt": "2026-12-17T05:57:04.205524800Z"
+  },
+  {
+   "id": "poi_4b4bc538-e6de-41aa-ab80-7704a476b4d6",
+   "name": "Entered the AUDI",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 5.09158049484606,
+    "y": -1.3774551968500415,
+    "z": -0.23086795683366879
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T05:57:25.521138900Z",
+   "updatedAt": "2026-12-17T05:57:25.521138900Z"
+  },
+  {
+   "id": "poi_90848a18-d763-48c4-a3d1-12310e83c2a7",
+   "name": "Exit",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 3.9631609464855417,
+    "y": 3.417985767422585,
+    "z": -0.03104137709313437
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T05:57:51.838759900Z",
+   "updatedAt": "2026-12-17T05:57:51.838759900Z"
+  },
+  {
+   "id": "poi_4dab1749-285e-463d-865b-36c95373d2e2",
+   "name": "Stage view",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": 3.7903273490979643,
+    "y": -2.0557435791160223,
+    "z": -0.3423780525210277
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-17T06:43:57.152411500Z",
+   "updatedAt": "2026-12-17T06:43:57.152411500Z"
+  }
+ ]
+}
