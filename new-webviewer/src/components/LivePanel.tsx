@@ -11,10 +11,10 @@ import { LiveMap } from './LiveMap';
 const ARROW: Record<Manoeuvre, number> = {
   start: 0,
   straight: 0,
-  'slight-left': 35,
-  'slight-right': -35,
-  left: 90,
-  right: -90,
+  'slight-left': -35,
+  'slight-right': 35,
+  left: -90,
+  right: 90,
   'u-turn': 180,
   arrive: 0,
 };
