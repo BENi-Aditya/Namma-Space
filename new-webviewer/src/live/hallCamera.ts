@@ -31,7 +31,7 @@ export function hallCamera(session: XRSession, gl: WebGLRenderingContext,
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-  const fb=gl.createFramebuffer(), color=gl.createRenderbuffer();
+  const fb=gl.createFramebuffer(), color=gl.createTexture();
   const worker=new Worker(new URL('./locate.worker.js',import.meta.url),{type:'module'});
   let pending: PoseSample | null=null, stopped=false;
   worker.onerror=()=>{if(!stopped) fail();};
@@ -43,7 +43,7 @@ export function hallCamera(session: XRSession, gl: WebGLRenderingContext,
     else result(data,sample);
   };
   return {
-    stop(){stopped=true;worker.terminate();gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(color);gl.deleteProgram(program);},
+    stop(){stopped=true;worker.terminate();gl.deleteFramebuffer(fb);gl.deleteTexture(color);gl.deleteProgram(program);},
     capture(sample:PoseSample) {
       if(stopped || pending || sample.emulated || sample.missing || Math.abs(sample.heading.pitch)>40)return;
       const view=sample.view as RawView;
@@ -56,9 +56,13 @@ export function hallCamera(session: XRSession, gl: WebGLRenderingContext,
       const k=[m[0]*width/2,0,(1-m[8])*width/2,0,m[5]*height/2,(1+m[9])*height/2,0,0,1];
       try {
         gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
-        gl.bindRenderbuffer(gl.RENDERBUFFER,color);
-        gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA4,width,height);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,color);
+        // Preserve all eight bits per channel. RGBA4 destroys weak ORB corners.
+        gl.bindTexture(gl.TEXTURE_2D,color);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,color,0);
         gl.viewport(0,0,width,height);
         gl.bindTexture(gl.TEXTURE_2D,binding.getCameraImage(camera));
         gl.drawArrays(gl.TRIANGLES,0,3);
