@@ -39,15 +39,24 @@ const rotate = (q: Quat, v: Vec3Tuple): Vec3Tuple => {
 
 /**
  * Where a tracked device is looking, as a yaw and pitch (roll is dropped: the twin's camera
- * never rolls). Looking almost straight up or down makes the forward direction useless for
- * heading, so the device's own "up" direction takes over there.
+ * never rolls).
+ *
+ * The heading must not wobble when the phone is tilted. Tipping the phone up or down shrinks
+ * the horizontal part of its forward axis (and loses it altogether when it points at the floor)
+ * but leaves its sideways axis horizontal. Both carry the same heading.
  */
 export function headingOf(q: Quat): Heading {
   const f = rotate(q, [0, 0, -1]);
+  const r = rotate(q, [1, 0, 0]);
   const pitch = Math.asin(Math.max(-1, Math.min(1, f[1]))) / DEG;
-  if (Math.hypot(f[0], f[2]) > 0.25) return { yaw: yawOfVector(f[0], f[2]), pitch };
+  // the forward direction that the sideways axis implies is (r.z, -r.x)
+  // the forward axis is exact whatever the roll, so it carries the heading unless the phone is
+  // tipped steeply; only then does the sideways axis join in, more the steeper the tip
+  const k = Math.max(0, 1 - Math.hypot(f[0], f[2]) / 0.5);
+  const x = f[0] + k * r[2];
+  const z = f[2] - k * r[0];
+  if (Math.hypot(x, z) > 0.2) return { yaw: yawOfVector(x, z), pitch };
   const up = rotate(q, [0, 1, 0]);
-  // looking down, the top of the phone points the way you are facing; looking up, the opposite
   const sign = f[1] < 0 ? 1 : -1;
   return { yaw: yawOfVector(up[0] * sign, up[2] * sign), pitch };
 }

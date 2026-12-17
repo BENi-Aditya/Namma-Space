@@ -42,6 +42,26 @@ describe('heading maths', () => {
   });
 });
 
+describe('heading under tilt', () => {
+  const quatZ = (deg: number) => ({ x: 0, y: 0, z: Math.sin((deg * DEG) / 2), w: Math.cos((deg * DEG) / 2) });
+
+  it('keeps the same heading whatever the pitch, even close to straight down', () => {
+    for (const pitch of [-88, -80, -60, -30, 0, 30, 60, 80, 88]) {
+      const h = headingOf(mul(quatY(55), quatX(pitch)));
+      expect(h.yaw).toBeCloseTo(55, 3);
+    }
+  });
+
+  it('keeps the heading when the phone is also rolled', () => {
+    for (const roll of [-80, -45, 0, 45, 80]) {
+      const q = mul(mul(quatY(-35), quatX(-50)), quatZ(roll));
+      expect(Math.abs(headingOf(q).yaw + 35)).toBeLessThan(25);
+    }
+    // pure tilt plus a small roll stays within a degree or two
+    expect(headingOf(mul(mul(quatY(-35), quatX(-50)), quatZ(5))).yaw).toBeCloseTo(-35, 0);
+  });
+});
+
 describe('XrToModel', () => {
   const t = new XrToModel({ yaw: 37, scale: 2.5, translation: [10, 3, -4] });
 

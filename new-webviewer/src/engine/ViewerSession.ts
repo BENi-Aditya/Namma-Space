@@ -180,6 +180,7 @@ export class ViewerSession {
   readonly live = new LiveSession(this.liveHost());
   private routeLayer: RouteLayer | null = null;
   private liveFeet: Vec3Tuple | null = null;
+  private savedQuality: Parameters<SplatRenderer['setQuality']>[0] | null = null;
   private liveOverlay: HTMLElement | null = null;
 
   private snapshot: Snapshot = INITIAL;
@@ -796,6 +797,15 @@ export class ViewerSession {
         let cell = cellAt(grid, p[0], p[2]);
         if (!isWalkable(grid, cell)) cell = nearestWalkable(grid, p[0], p[2], world.unitsPerMeter * 3);
         return cell >= 0 ? [...cellCentre(grid, cell)] as Vec3Tuple : null;
+      },
+      setPerformance: (on) => {
+        if (on) {
+          this.savedQuality ??= this.quality ?? 'default';
+          this.setQuality('performance');
+        } else if (this.savedQuality) {
+          this.setQuality(this.savedQuality);
+          this.savedQuality = null;
+        }
       },
       setView: (eye, yaw, pitch, feet, fov) => {
         this.liveFeet = feet;

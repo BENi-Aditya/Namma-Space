@@ -42,6 +42,7 @@ function setup(unit = 1) {
       feet = f;
       views.push({ eye, yaw, pitch });
     },
+    setPerformance: () => {},
     beginLive: () => marks.push('begin'),
     endLive: () => marks.push('end'),
     overlay: () => null,
@@ -197,6 +198,20 @@ describe('live navigation', () => {
     live.close();
     expect(live.getSnapshot().phase).toBe('off');
     expect(marks.at(-1)).toBe('end');
+  });
+
+  it('re-aims the twin when the user faces along the route and taps Align direction', async () => {
+    const { live, views, feed, origin } = await calibrated();
+    // the user actually faced 70 degrees off, so the twin is turned wrongly; they face along the route
+    feed(origin, 25 + 70, 0.5);
+    const wrong = views.at(-1)!.yaw;
+    live.alignDirection();
+    feed(origin, 25 + 70, 0.6);
+    const right = views.at(-1)!.yaw;
+    expect(Math.abs(right + 90)).toBeLessThan(15);
+    expect(Math.abs(wrong - right)).toBeGreaterThan(40);
+    // the position did not move
+    expect(views.at(-1)!.eye[0]).toBeCloseTo(1, 0);
   });
 
   it('refuses to calibrate while the phone is looking at the floor', async () => {

@@ -5,9 +5,11 @@ import type { LiveSnapshot } from '../live/LiveSession';
 import { colorOf } from '../pois/model';
 import { fitView, planTransform } from '../spatial/planView';
 
-export function LiveMap({ session, s, onPick }: { session: ViewerSession; s: LiveSnapshot; onPick(point: [number, number]): void }) {
+export function LiveMap({ session, s, onPick, onFace }: { session: ViewerSession; s: LiveSnapshot; onPick(point: [number, number]): void; onFace(yaw: number): void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const data = session.mapData();
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const transformOf = (canvas: HTMLCanvasElement) => planTransform(fitView(data!.min, data!.max, canvas.clientWidth, canvas.clientHeight), canvas.clientWidth, canvas.clientHeight);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -85,11 +87,22 @@ export function LiveMap({ session, s, onPick }: { session: ViewerSession; s: Liv
       ref={ref}
       className="ns-live-map"
       aria-label="Overview map. Tap where you are standing."
-      onPointerUp={(e) => {
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const { toWorld } = transformOf(e.currentTarget);
         const box = e.currentTarget.getBoundingClientRect();
-        const { toWorld } = planTransform(fitView(data.min, data.max, box.width, box.height), box.width, box.height);
+        down.current = { x: e.clientX, y: e.clientY };
         onPick(toWorld(e.clientX - box.left, e.clientY - box.top));
       }}
+      onPointerMove={(e) => {
+        const from = down.current;
+        if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) < 16) return;
+        // dragging away from the spot turns the arrow to point at the finger
+        const dx = e.clientX - from.x, dz = e.clientY - from.y;
+        onFace((Math.atan2(-dx, -dz) * 180) / Math.PI);
+      }}
+      onPointerUp={() => (down.current = null)}
+      onPointerCancel={() => (down.current = null)}
     />
   );
 }

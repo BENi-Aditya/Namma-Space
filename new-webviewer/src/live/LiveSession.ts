@@ -28,6 +28,8 @@ export interface LiveHost {
   snap(point: Vec3Tuple): Vec3Tuple | null;
   /** Put the viewer's camera at an eye pose; `feet` is where guidance counts the visitor to be. */
   setView(eye: Vec3Tuple, yaw: number, pitch: number, feet: Vec3Tuple, fov?: number): void;
+  /** Lighter drawing while a phone is tracking, so frames keep up with the movement. */
+  setPerformance(on: boolean): void;
   /** Free the camera from the mouse, keys and collision while live; and give it back. */
   beginLive(): void;
   endLive(): void;
@@ -143,6 +145,9 @@ export class LiveSession {
   private feet: Vec3Tuple | null = null;
   private startFeet: Vec3Tuple = [0, 0, 0];
   private hasStart = false;
+  /** A facing the user set on the map; otherwise the way the route leaves the start. */
+  private facingOverride: number | null = null;
+  private floorY: number | null = null;
   private facingYaw = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
   private planCount = -1;
@@ -207,7 +212,15 @@ export class LiveSession {
     }
     this.startFeet = spot;
     this.hasStart = true;
+    this.facingOverride = null;
     this.set({ startId: id, startName: poi ? poi.name : 'Where I am now', start: spot, error: null });
+    this.preview();
+  }
+
+  /** The user turned the facing arrow on the map to the way they really face. */
+  setFacing(yaw: number) {
+    if (this.snapshot.phase !== 'setup' || !this.hasStart) return;
+    this.facingOverride = yaw;
     this.preview();
   }
 
@@ -221,6 +234,7 @@ export class LiveSession {
     }
     this.startFeet = spot;
     this.hasStart = true;
+    this.facingOverride = null;
     this.set({ startId: 'map', startName: 'Your chosen spot', start: spot, error: null });
     this.preview();
   }
@@ -266,7 +280,7 @@ export class LiveSession {
       }
       left -= len;
     }
-    this.facingYaw = yawOfVector(aim[0] - path[0][0], aim[2] - path[0][2]);
+    this.facingYaw = this.facingOverride ?? yawOfVector(aim[0] - path[0][0], aim[2] - path[0][2]);
     const steps = this.instructionsFor(path);
     const first = steps[1];
     this.host.setView([this.startFeet[0], this.startFeet[1] + 1.4 * unit, this.startFeet[2]], this.facingYaw, 0, this.startFeet);
@@ -282,7 +296,7 @@ export class LiveSession {
       facingYaw: this.facingYaw,
       routeMetres: metres,
       instructions: steps,
-      facing: first ? `towards ${first.label}, the first waypoint on the route` : `towards ${this.snapshot.destinationName}`,
+      facing: this.facingOverride !== null ? 'the way the arrow on the map points' : first ? `towards ${first.label}, the first waypoint on the route` : `towards ${this.snapshot.destinationName}`,
     });
   }
 
@@ -310,6 +324,7 @@ export class LiveSession {
     this.source = source;
     this.stopping = false;
     this.set({ phase: 'starting', mode, error: null, message: null, quality: 'limited', canLock: false });
+    if (mode === 'webxr') this.host.setPerformance(true);
     this.detach = [source.onSample((sample) => this.onSample(sample)), source.onEnd((end) => this.onEnd(end))];
     source.start().then(
       () => {
@@ -332,6 +347,7 @@ export class LiveSession {
   }
 
   private cleanupSource() {
+    this.host.setPerformance(false);
     this.detach.forEach((d) => d());
     this.detach = [];
     globalThis.clearInterval(this.timer);
@@ -371,6 +387,7 @@ export class LiveSession {
     this.resetFilters();
     this.monitor.reset();
     this.jumps = 0;
+    this.floorY = null;
     const nav = this.host.navigator;
     nav.offRoute = LIVE_OFF_ROUTE;
     nav.strayDelay = LIVE_STRAY_MS;
@@ -420,6 +437,47 @@ export class LiveSession {
     this.transform = t.anchoredAt(sample.position, best);
     this.resetFilters();
     this.flash('Position corrected to the waypoint.');
+  }
+
+  /**
+   * Facing the wrong way is the commonest reason the twin and the room disagree. The user turns
+   * to face along the blue line and taps: the position stays, the rotation is set so that the way
+   * the phone points is the way the route goes from here.
+   */
+  alignDirection() {
+    const sample = this.latest;
+    const t = this.transform;
+    const feet = this.feet;
+    if (this.snapshot.phase !== 'tracking' || !sample || !t || !feet || sample.missing || sample.emulated) return;
+    if (Math.abs(sample.heading.pitch) > 60) {
+      this.flash('Hold the phone upright, looking ahead along the blue line, then tap Align direction.', true);
+      return;
+    }
+    const unit = t.scale;
+    const g = guidanceAt(this.path, this.snapshot.instructions, feet, unit);
+    // aim at the route 2.5 m ahead of the user
+    let left = 2.5 * unit;
+    let aim = this.path[this.path.length - 1];
+    for (let i = g.segment; i + 1 < this.path.length; i++) {
+      const from: Vec3Tuple = i === g.segment ? feet : this.path[i];
+      const len = Math.hypot(this.path[i + 1][0] - from[0], this.path[i + 1][2] - from[2]);
+      if (len >= left) {
+        const k = left / len;
+        aim = [from[0] + (this.path[i + 1][0] - from[0]) * k, 0, from[2] + (this.path[i + 1][2] - from[2]) * k];
+        break;
+      }
+      left -= len;
+    }
+    const modelYaw = yawOfVector(aim[0] - feet[0], aim[2] - feet[2]);
+    this.transform = calibrateFromHeading({
+      anchor: { xr: sample.position, model: [feet[0], feet[1], feet[2]] },
+      deviceYaw: sample.heading.yaw,
+      modelYaw,
+      scale: unit,
+      xrFloorY: this.xrFloorY,
+    });
+    this.resetFilters();
+    this.flash('Direction set: you are facing along the route.');
   }
 
   /** Known-distance check: standing on the next waypoint, compare the walked distance with the model's. */
@@ -509,8 +567,8 @@ export class LiveSession {
     const pitch = this.fpitch.filter(h.pitch, sample.t);
     const unit = t.scale;
     const feetY = y - this.phoneHeight * unit;
-    const floor = this.host.floorAt([x, feetY, z]);
-    const feet: Vec3Tuple = [x, floor ? floor[1] : feetY, z];
+    // the floor under the user is looked up in guide() ten times a second, not every frame
+    const feet: Vec3Tuple = [x, this.floorY ?? feetY, z];
     this.feet = feet;
     const landscape = typeof window !== 'undefined' && window.innerWidth > window.innerHeight;
     const fov = sample.fov ? (landscape ? sample.fov.horizontal : sample.fov.vertical) : undefined;
@@ -533,6 +591,8 @@ export class LiveSession {
       this.host.route.setRoute(this.path, this.host.unitsPerMeter());
     }
     const unit = this.transform?.scale ?? this.host.unitsPerMeter();
+    const floor = this.host.floorAt(this.feet);
+    this.floorY = floor ? floor[1] : null;
     const g = guidanceAt(this.path, this.snapshot.instructions, this.feet, unit);
     this.host.route.setProgress(g.segment, this.feet);
     this.host.route.setNextTurn(g.next ? g.next.at : null);

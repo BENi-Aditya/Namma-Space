@@ -59,8 +59,8 @@ function Setup({ session, live, s }: { session: ViewerSession; live: LiveSession
         <button aria-label="Close" onClick={() => live.close()}>×</button>
       </header>
       <div className="ns-live-where">
-        <span>1. Where are you standing? Tap the map.</span>
-        <LiveMap session={session} s={s} onPick={([x, z]) => live.setStartAt([x, 0, z])} />
+        <span>1. Tap the map where you are standing. Drag from there to turn the arrow to the way you face.</span>
+        <LiveMap session={session} s={s} onPick={([x, z]) => live.setStartAt([x, 0, z])} onFace={(yaw) => live.setFacing(yaw)} />
         <select aria-label="Or choose a named place" value={s.startId === 'map' ? '' : s.startId} onChange={(e) => e.target.value && live.setStart(e.target.value)}>
           <option value="">{s.start ? 'Your spot is marked on the map' : 'Or choose a named place'}</option>
           {sorted.map((p) => (
@@ -128,7 +128,7 @@ function Align({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
       ) : (
         <ol className="ns-live-steps">
           <li>Stand exactly on <strong>{s.startId === 'map' ? 'the spot you marked on the map' : s.startName}</strong>.</li>
-          <li>Hold the phone upright and face {s.facing || 'along the route'}. The picture shows that view.</li>
+          <li>Hold the phone upright and face {s.facing || 'along the route'}. The picture shows that view. Any tilt is fine.</li>
           <li>Tap <strong>Set start here</strong>. Then walk.</li>
         </ol>
       )}
@@ -173,7 +173,7 @@ function Hud({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
             </div>
           </div>
         )}
-        {s.straying && !arrived && <p className="ns-live-warn" role="alert">You are off the route. Rerouting if you stay here…</p>}
+        {s.straying && !arrived && <p className="ns-live-warn" role="alert">You are off the route. Rerouting if you stay here… Facing the wrong way? Face along the blue line and tap Align direction.</p>}
         {s.quality === 'limited' && !lost && <p className="ns-live-warn">Tracking is limited, so the position may be off. Hold still and look at textured surfaces.</p>}
         {s.message && !s.straying && <p className="ns-live-note">{s.message}</p>}
         {s.error && <p role="alert" className="ns-live-error">{s.error}</p>}
@@ -191,6 +191,7 @@ function Hud({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
         {next && !arrived && <small className="ns-live-then">{next.text}</small>}
       </section>
       <div className="ns-live-dock">
+        <button disabled={arrived} onClick={() => live.alignDirection()} title="Face along the blue line, then tap">Align direction</button>
         <button onClick={() => live.recalibrate()}>Recalibrate</button>
         <button disabled={arrived} onClick={() => live.reanchor()} title="Stand on a marked point of the route and tap to correct drift">Fix position</button>
         <button disabled={arrived} onClick={() => live.measureScale()} title="At the next marked turn, compare the distance you walked with the model's">Check scale</button>
