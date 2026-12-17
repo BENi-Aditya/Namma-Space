@@ -20,6 +20,11 @@ def package(destination):
         raise ValueError('Destination exists; choose a fresh path. Nothing overwritten.')
     data = json.loads((source / 'models.json').read_text(encoding='utf-8'))
     # models uploaded through the backend are not in Git; the site lists them from the backend
+    # Use compact static exports without replacing the editable local originals.
+    for model in data['models']:
+        if model.get('publicSplat'):
+            model['splat'] = model.pop('publicSplat')
+            model.pop('hosted', None)
     data['models'] = [m for m in data['models'] if m.get('hosted') != 'backend']
     if data.get('latest') not in [m['id'] for m in data['models']]:
         data['latest'] = data['models'][0]['id']

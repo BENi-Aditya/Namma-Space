@@ -95,6 +95,13 @@ describe('WebXrPoseSource', () => {
     expect(source.floorTracked).toBe(true);
   });
 
+  it('requires raw camera permission for hall matching and rejects missing camera bindings', async () => {
+    const xr = fakeXr();
+    const source = new WebXrPoseSource(overlay, () => {});
+    await expect(source.start()).rejects.toThrow('cannot read AR camera frames');
+    expect(xr.requested[0].init.requiredFeatures).toContain('camera-access');
+  });
+
   it('falls back to a plain local space when the device has no floor estimate', async () => {
     const xr = fakeXr({ floor: false });
     const source = new WebXrPoseSource(overlay);

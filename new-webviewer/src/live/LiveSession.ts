@@ -6,7 +6,9 @@
  * Framework-free. React reads `getSnapshot()` and re-renders a few times a second at most; the
  * per-frame work (transform, smoothing, camera, marker) never touches React.
  */
-import { drawGuide } from './cameraGuide';
+import {drawGuide} from './cameraGuide';
+import type {Fix} from './hallCamera';
+import {wrapDegrees} from './transform';
 import type { Poi } from '../navigation/poi';
 import type { NavigationState, Navigator } from '../navigation/navigator';
 import type { Vec3Tuple } from '../utils/math';
@@ -39,6 +41,7 @@ export interface LiveHost {
   beginLive(): void;
   endLive(): void;
   /** Element shown over the camera view in an AR session. */
+  hall?(): boolean;
   overlay(): HTMLElement | null;
   route: {
     setRoute(path: Vec3Tuple[], unitsPerMeter: number): void;
@@ -140,6 +143,40 @@ export class LiveSession {
   private snapshot = INITIAL;
   private listeners = new Set<() => void>();
   private guideCanvas: HTMLCanvasElement | null = null;
+  private previousFix: {fix:Fix; sample:PoseSample} | null = null;
+  get automatic(){return !this.campus && !!this.host.hall?.();}
+
+  private locate(fix:Fix|null,sample:PoseSample){
+    if(this.snapshot.phase!=='aligning' || !(this.source instanceof WebXrPoseSource))return;
+    const unit=this.host.unitsPerMeter();
+    const spot=fix && this.host.snap(fix.position);
+    const previous=this.previousFix;
+    this.previousFix=null;
+    if(!fix || !spot || !this.snapshot.canLock || Math.abs(fix.pitch-sample.heading.pitch)>10 ||
+       Math.hypot(spot[0]-fix.position[0],spot[2]-fix.position[2])>.55*unit ||
+       fix.position[1]-spot[1]<.55*unit || fix.position[1]-spot[1]>2.3*unit){
+      this.set({message:'Looking for a match. Slowly point at distinctive signs, doors or the stage.'});
+      return;
+    }
+    this.previousFix={fix,sample};
+    if(!previous || sample.t-previous.sample.t>20 || sample.t<=previous.sample.t){
+      this.set({message:'Checking your position. Hold the phone steady.'});
+      return;
+    }
+    const predicted=calibrateFromHeading({anchor:{xr:previous.sample.position,model:previous.fix.position},
+      deviceYaw:previous.sample.heading.yaw,modelYaw:previous.fix.yaw,scale:unit,xrFloorY:previous.sample.position[1]});
+    const p=predicted.position(sample.position);
+    if(Math.hypot(p[0]-fix.position[0],p[2]-fix.position[2])>.45*unit ||
+       Math.abs(wrapDegrees(predicted.heading(sample.heading).yaw-fix.yaw))>6)return;
+    this.startFeet=spot;
+    this.hasStart=true;
+    this.facingOverride=fix.yaw;
+    this.preview();
+    if(this.snapshot.error){this.hasStart=false;return;}
+    this.source.finishScan();
+    this.lock(sample);
+  }
+
   private source: PoseSource | null = null;
   private detach: (() => void)[] = [];
   private transform: XrToModel | null = null;
@@ -329,15 +366,18 @@ export class LiveSession {
    */
   begin(mode: 'webxr' | 'simulated') {
     const s = this.snapshot;
-    if (s.phase !== 'setup' || !s.destinationId || !this.hasStart) return;
-    if (s.error) return;
-    const overlay = mode === 'webxr' ? this.host.overlay()?.querySelector<HTMLElement>('.ns-live-overlay') : null;
-    this.guideCanvas = overlay?.querySelector<HTMLCanvasElement>('.ns-ar-guide') ?? null;
-    if (mode === 'webxr' && (!overlay || !this.guideCanvas || s.support.state !== 'ok')) {
-      this.set({ error: s.support.state === 'ok' ? 'Camera overlay unavailable. Reopen directions.' : s.support.message });
+    if (s.phase !== 'setup' || !s.destinationId || (!this.hasStart && !this.automatic)) return;
+    if (s.error && !this.automatic) return;
+    const overlay = mode==='webxr' ? this.host.overlay()?.querySelector<HTMLElement>('.ns-live-overlay') : null;
+    this.guideCanvas=overlay?.querySelector<HTMLCanvasElement>('.ns-ar-guide')??null;
+    if (mode === 'webxr' && (!overlay || s.support.state !== 'ok')) {
+      this.set({ error: s.support.message });
       return;
     }
-    const source = mode === 'webxr' ? new WebXrPoseSource(overlay!) : new SimulatedPoseSource();
+    const source = mode === 'webxr' ? new WebXrPoseSource(overlay!,this.automatic ? (fix,sample)=>this.locate(fix,sample) : undefined,()=>{
+      this.restart();
+      this.set({error:'Camera matching failed. Check AR camera permissions and reload the auditorium.'});
+    }) : new SimulatedPoseSource();
     this.source = source;
     this.stopping = false;
     this.set({ phase: 'starting', mode, error: null, message: null, quality: 'limited', canLock: false });
@@ -370,7 +410,11 @@ export class LiveSession {
     this.detach = [];
     globalThis.clearInterval(this.timer);
     this.timer = undefined;
+    if(this.source instanceof WebXrPoseSource)this.source.finishScan();
     this.source = null;
+    this.guideCanvas=null;
+    this.previousFix=null;
+    if(this.automatic){this.hasStart=false;this.facingOverride=null;}
   }
 
   // ---- calibration ----------------------------------------------------------
@@ -379,9 +423,8 @@ export class LiveSession {
    * The user stands on the start spot facing the way shown: take that pose as the anchor between
    * the phone's space and the twin's.
    */
-  lock() {
+  lock(sample = this.latest) {
     const s = this.snapshot;
-    const sample = this.latest;
     if (s.phase !== 'aligning' || !this.source) return;
     if (!sample || sample.missing || sample.emulated) {
       this.set({ error: 'Tracking is not ready yet. Move the phone slowly and look at textured surfaces, then try again.' });
@@ -553,9 +596,9 @@ export class LiveSession {
   // ---- frames ---------------------------------------------------------------
 
   private onSample(sample: PoseSample) {
-    const canvas = this.guideCanvas;
-    canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
-    this.latest = sample.view ? { ...sample, view: undefined } : sample;
+    const canvas=this.guideCanvas;
+    canvas?.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);
+    this.latest=sample.view ? {...sample,view:undefined} : sample;
     const phase = this.snapshot.phase;
     if (phase === 'aligning' || phase === 'starting') {
       const verdict = this.monitor.update({ t: sample.t, emulated: sample.emulated, missing: sample.missing, x: sample.position[0], z: sample.position[2] });
@@ -574,7 +617,7 @@ export class LiveSession {
     if (verdict.quality !== this.snapshot.quality) this.set({ quality: verdict.quality });
     if (this.monitor.jumps !== this.jumps) {
       this.jumps = this.monitor.jumps;
-      this.flash('Tracking jumped, so the position may be off. Stand on a marked point and tap Fix position, or recalibrate.', true);
+      this.flash(this.automatic ? 'Tracking jumped. Stop and reopen AR Directions to scan again.' : 'Tracking jumped, so the position may be off. Stand on a marked point and tap Fix position, or recalibrate.', true);
     }
     // never present a guess as the user's position
     if (!verdict.usable) return;
@@ -594,8 +637,8 @@ export class LiveSession {
     const fov = sample.fov ? (landscape ? sample.fov.horizontal : sample.fov.vertical) : undefined;
     this.host.setView([x, y, z], yaw, pitch, [x, feetY, z], fov);
     this.host.route.setUser(feet, yaw);
-    if (sample.view && this.guideCanvas && this.snapshot.phase === 'tracking' && !this.snapshot.straying && !sample.missing && !sample.emulated) {
-      drawGuide(this.guideCanvas, sample.view, t, this.path, this.snapshot.guidance?.segment ?? 0, feet, this.host.pois(), this.snapshot.destinationId);
+    if(sample.view && this.guideCanvas && this.snapshot.phase==='tracking' && !this.snapshot.straying && !sample.missing && !sample.emulated){
+      drawGuide(this.guideCanvas,sample.view,t,this.path,this.snapshot.guidance?.segment??0,feet,this.host.pois().filter(p=>!p.hidden),this.snapshot.destinationId);
     }
     this.host.requestFrame();
   }
@@ -741,7 +784,7 @@ export class LiveSession {
       mode: null,
       guidance: null,
       error: end.message ?? (end.reason === 'user' ? null : 'Tracking stopped.'),
-      message: wasTracking ? 'Tracking stopped, so the position is no longer known. Start again and calibrate at a known spot.' : null,
+      message: wasTracking ? 'Tracking stopped, so the position is no longer known. Restart AR directions.' : null,
     });
     this.host.navigator.offRoute = 0.6;
     this.host.navigator.strayDelay = 0;

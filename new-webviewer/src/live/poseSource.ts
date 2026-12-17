@@ -11,6 +11,7 @@
 import { DEG, type Vec3Tuple } from '../utils/math';
 import { headingOf, type Heading } from './transform';
 
+import {hallCamera, type Fix} from './hallCamera';
 export interface PoseSample {
   /** Seconds, increasing. */
   t: number;
@@ -106,13 +107,15 @@ export class WebXrPoseSource implements PoseSource {
    * @param overlay element shown over the camera view during the session (the page is hidden
    *   otherwise). It must contain everything the user needs to see.
    */
-  constructor(private overlay: HTMLElement) {}
+  private scanner?: ReturnType<typeof hallCamera>;
+  finishScan() { this.scanner?.stop(); this.scanner=undefined; }
+  constructor(private overlay: HTMLElement, private locate?: (fix:Fix|null,sample:PoseSample)=>void, private failure?:()=>void) {}
 
   async start() {
     const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
     if (!xr) throw new Error('This browser has no WebXR.');
     const init: XRSessionInit & { domOverlay?: { root: Element } } = {
-      requiredFeatures: ['dom-overlay'],
+      requiredFeatures: this.locate ? ['dom-overlay','camera-access'] : ['dom-overlay'],
       optionalFeatures: ['local-floor'],
       domOverlay: { root: this.overlay },
     };
@@ -146,6 +149,10 @@ export class WebXrPoseSource implements PoseSource {
       throw err;
     }
 
+    if(this.locate) {
+      try {this.scanner=hallCamera(session,gl,this.locate,this.failure!);}
+      catch {await session.end().catch(()=>{});throw Error('This device cannot read AR camera frames.');}
+    }
     session.addEventListener('end', this.sessionEnded);
     session.addEventListener('visibilitychange', this.onVisibility);
     this.firstFrame = 0;
@@ -163,6 +170,7 @@ export class WebXrPoseSource implements PoseSource {
     this.session?.removeEventListener('visibilitychange', this.onVisibility);
     this.session = null;
     this.space = null;
+    this.finishScan();
     this.gl = null;
     this.ends.forEach((cb) =>
       cb(reason === 'user' ? { reason } : { reason, message: 'The AR session was interrupted (another app, a call or the screen turning off). Start it again to continue.' }),
@@ -170,6 +178,7 @@ export class WebXrPoseSource implements PoseSource {
   };
 
   private emit(sample: PoseSample) {
+    if(sample.view && !this.ending)this.scanner?.capture(sample);
     this.samples.forEach((cb) => cb(sample));
   }
 
@@ -302,6 +311,7 @@ export class SimulatedPoseSource implements PoseSource {
     const fx = -Math.sin(this.yaw * DEG), fz = -Math.cos(this.yaw * DEG);
     const rx = Math.cos(this.yaw * DEG), rz = -Math.sin(this.yaw * DEG);
     this.pos = [this.pos[0] + (fx * forward + rx * strafe) * this.speed * dt, this.pos[1], this.pos[2] + (fz * forward + rz * strafe) * this.speed * dt];
+
     this.samples.forEach((cb) =>
       cb({ t: this.last / 1000, position: [...this.pos], heading: { yaw: this.yaw, pitch: this.pitch }, emulated: this.emulated, missing: this.missing, fov: { vertical: 60, horizontal: 90 } }),
     );

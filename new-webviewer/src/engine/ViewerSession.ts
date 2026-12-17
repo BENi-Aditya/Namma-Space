@@ -1002,6 +1002,7 @@ export class ViewerSession {
       },
       overlay: () => this.liveOverlay,
       // always through route(): after a new room is loaded the old layer belongs to a dead scene
+      hall: () => this.library?.model.id === 'auditorium_30k_room_only',
       route: {
         setRoute: (path, unit) => this.route()?.setRoute(path, unit),
         setProgress: (segment, feet) => this.route()?.setProgress(segment, feet),

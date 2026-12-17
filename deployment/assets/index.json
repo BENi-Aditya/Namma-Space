@@ -1,14 +1,13 @@
 {
   "version": 1,
   "assets": {
-    "models/IMG_2008/splat.ply": {
-      "sha256": "62a2e3ce7eacc16dfac7c81164d2d2e03826c4bf24a6ff2f73ec4ea572256a12",
-      "bytes": 161370667,
+    "models/auditorium-img-3324-clean-fb9c67/public.compressed.ply": {
+      "sha256": "6ad1f04c63e2f06619593ebc48e5bb80354a84d1726ce235131da9fcf06ad250",
+      "bytes": 183828071,
       "chunks": [
-        "62a2e3ce7eacc16dfac7c81164d2d2e03826c4bf24a6ff2f73ec4ea572256a12.000.gzpart",
-        "62a2e3ce7eacc16dfac7c81164d2d2e03826c4bf24a6ff2f73ec4ea572256a12.001.gzpart",
-        "62a2e3ce7eacc16dfac7c81164d2d2e03826c4bf24a6ff2f73ec4ea572256a12.002.gzpart",
-        "62a2e3ce7eacc16dfac7c81164d2d2e03826c4bf24a6ff2f73ec4ea572256a12.003.gzpart"
+        "6ad1f04c63e2f06619593ebc48e5bb80354a84d1726ce235131da9fcf06ad250.000.gzpart",
+        "6ad1f04c63e2f06619593ebc48e5bb80354a84d1726ce235131da9fcf06ad250.001.gzpart",
+        "6ad1f04c63e2f06619593ebc48e5bb80354a84d1726ce235131da9fcf06ad250.002.gzpart"
       ]
     },
     "models/auditorium_30k_room_only/splat.ply": {
@@ -20,13 +19,6 @@
         "7ef375824f28712f1cfada664025dbe6d3f856fbff16c36839cd736aa73e3fd1.002.gzpart",
         "7ef375824f28712f1cfada664025dbe6d3f856fbff16c36839cd736aa73e3fd1.003.gzpart",
         "7ef375824f28712f1cfada664025dbe6d3f856fbff16c36839cd736aa73e3fd1.004.gzpart"
-      ]
-    },
-    "models/capture-b50e7e9858dd/splat.ply": {
-      "sha256": "37744d21b93a428164156bf7ea210ea86a3a3c0decd2f32bbbac06b2c4105d0b",
-      "bytes": 44087531,
-      "chunks": [
-        "37744d21b93a428164156bf7ea210ea86a3a3c0decd2f32bbbac06b2c4105d0b.000.gzpart"
       ]
     },
     "models/img2988/splat_needle_v2.ply": {
@@ -75,25 +67,12 @@
         "beaa99062d93b5f5de95ec64c206f616c24c809618e1c857467de8479c7bf3f9.005.gzpart"
       ]
     },
-    "models/lego_30k_clean_dense_components/splat.ply": {
-      "sha256": "8242a6d9e0b20a72bb7efa0b5fdd5d3e3c4c6d50bdfaf9e1840cf4f1f7e64a6a",
-      "bytes": 12701362,
+    "models/reception-best-6ca146/public.compressed.ply": {
+      "sha256": "27f585cf00d4ae41109f210751e33b762e0aaaea72934b50e4035af0962883ef",
+      "bytes": 183817324,
       "chunks": [
-        "8242a6d9e0b20a72bb7efa0b5fdd5d3e3c4c6d50bdfaf9e1840cf4f1f7e64a6a.000.gzpart"
-      ]
-    },
-    "models/newroom/splat.ply": {
-      "sha256": "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312",
-      "bytes": 347008154,
-      "chunks": [
-        "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312.000.gzpart",
-        "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312.001.gzpart",
-        "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312.002.gzpart",
-        "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312.003.gzpart",
-        "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312.004.gzpart",
-        "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312.005.gzpart",
-        "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312.006.gzpart",
-        "eab653ee20b9f9a95d1070764f4484d0af32cc546560432839779c2a7265e312.007.gzpart"
+        "27f585cf00d4ae41109f210751e33b762e0aaaea72934b50e4035af0962883ef.000.gzpart",
+        "27f585cf00d4ae41109f210751e33b762e0aaaea72934b50e4035af0962883ef.001.gzpart"
       ]
     }
   }

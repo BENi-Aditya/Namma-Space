@@ -312,6 +312,7 @@
       "timestamp": "2026-12-17",
       "defaultAsset": "gaussian",
       "splat": "models/reception-best-6ca146/splat.ply",
+      "publicSplat": "models/reception-best-6ca146/public.compressed.ply",
       "units": "uncalibrated reconstruction units",
       "hosted": "backend",
       "cameraUp": [
@@ -393,6 +394,7 @@
       "timestamp": "2026-12-17",
       "defaultAsset": "gaussian",
       "splat": "models/auditorium-img-3324-clean-fb9c67/splat.ply",
+      "publicSplat": "models/auditorium-img-3324-clean-fb9c67/public.compressed.ply",
       "units": "uncalibrated reconstruction units",
       "hosted": "backend",
       "cameraUp": [

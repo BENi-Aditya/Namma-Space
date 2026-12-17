@@ -67,6 +67,20 @@ function Setup({ session, live, s }: { session: ViewerSession; live: LiveSession
   const pois = session.getSnapshot().pois.filter((p) => !p.hidden);
   const sorted = [...pois].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const ok = s.support.state === 'ok';
+  if(live.automatic)return <section className="ns-live-card" aria-label="Auditorium AR">
+    <header><strong>AR Directions</strong><button onClick={()=>live.close()}>Close</button></header>
+    <p>Choose a destination and point your camera at the auditorium. Images are matched on this device.</p>
+    <select aria-label="Destination" disabled={!ok} value={s.destinationId??''} onChange={e=>{
+      live.setDestination(e.target.value);
+      live.begin('webxr');
+    }}>
+      <option disabled value="">Choose a destination</option>
+      {sorted.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+    {s.destinationId && <button className="ns-primary" disabled={!ok} onClick={()=>live.begin('webxr')}>Navigate to {s.destinationName}</button>}
+    {!ok && <p>{s.support.message}</p>}
+    {s.error && <p role="alert">{s.error}</p>}
+  </section>;
   const ready = !!s.destinationId && !!s.start && !s.error;
   return (
     <section className="ns-live-card" aria-label="AR Directions">
@@ -175,6 +189,11 @@ function Quality({ s }: { s: LiveSnapshot }) {
 }
 
 function Align({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
+  if(live.automatic)return <section className="ns-live-hud" role="status">
+    <strong>Finding you in the auditorium</strong>
+    <p>{s.error || s.message || 'Allow camera access. Hold still and look across the hall.'}</p>
+    <button onClick={()=>live.close()}>Cancel</button>
+  </section>;
   const starting = s.phase === 'starting';
   return (
     <section className="ns-live-card ns-live-bottom" aria-label="Calibrate">
@@ -187,7 +206,7 @@ function Align({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
       ) : (
         <ol className="ns-live-steps">
           <li>Stand exactly on <strong>{s.startId === 'map' ? 'the spot you marked on the map' : s.startName}</strong>.</li>
-          <li>Hold the phone upright and face {s.facing || 'along the route'}. Keep the phone level until you set your start.</li>
+          <li>Hold the phone upright and face {s.facing || 'along the route'}. Keep the phone level.</li>
           <li>Tap <strong>Set start here</strong>. Then walk.</li>
         </ol>
       )}
@@ -218,7 +237,7 @@ function Hud({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
         {arrived ? (
           <div className="ns-live-main"><strong>You have arrived</strong><small>{s.destinationName}</small></div>
         ) : lost ? (
-          <div className="ns-live-main"><strong>Tracking lost</strong><small>Your position is not reliable. Recalibrate at a known spot.</small></div>
+          <div className="ns-live-main"><strong>Tracking lost</strong><small>Your position is not reliable. Restart AR if tracking does not recover.</small></div>
         ) : (
           <div className="ns-live-main">
             {next && (
@@ -227,12 +246,12 @@ function Hud({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
               </svg>
             )}
             <div>
-              <strong>{g?.headline ?? 'Follow the route'}</strong>
+              <strong>{g?.headline ?? 'Follow the arrows'}</strong>
               <small>{g ? `${metres(g.toNext)} to the next point · ${metres(g.remaining)} left` : ''}</small>
             </div>
           </div>
         )}
-        {s.straying && !arrived && <p className="ns-live-warn" role="alert">You are off the route. Rerouting if you stay here… Facing the wrong way? Face along the planned route and tap Align direction.</p>}
+        {s.straying && !arrived && <p className="ns-live-warn" role="alert">You are off the route. Rerouting if you stay here…</p>}
         {s.quality === 'limited' && !lost && <p className="ns-live-warn">Tracking is limited, so the position may be off. Hold still and look at textured surfaces.</p>}
         {s.message && !s.straying && <p className="ns-live-note">{s.message}</p>}
         {s.error && <p role="alert" className="ns-live-error">{s.error}</p>}
@@ -250,10 +269,10 @@ function Hud({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
         {next && !arrived && <small className="ns-live-then">{next.text}</small>}
       </section>
       <div className="ns-live-dock">
-        <button disabled={arrived} onClick={() => live.alignDirection()} title="Face along the planned route, then tap">Align direction</button>
+        {!live.automatic && <><button disabled={arrived} onClick={() => live.alignDirection()} title="Face along the blue line, then tap">Align direction</button>
         <button onClick={() => live.recalibrate()}>Recalibrate</button>
         <button disabled={arrived} onClick={() => live.reanchor()} title="Stand on a marked point of the route and tap to correct drift">Fix position</button>
-        <button disabled={arrived} onClick={() => live.measureScale()} title="At the next marked turn, compare the distance you walked with the model's">Check scale</button>
+        <button disabled={arrived} onClick={() => live.measureScale()} title="At the next marked turn, compare the distance you walked with the model's">Check scale</button></>}
         <button className={arrived ? 'ns-primary' : ''} onClick={() => (arrived ? live.close() : live.restart())}>{arrived ? 'Done' : 'Stop'}</button>
       </div>
     </>
