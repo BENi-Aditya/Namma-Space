@@ -207,7 +207,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
               </select>
             )}
             {ready && snapshot.geometry && (
-              <button className="ns-live-open" onClick={() => void session.live.open()}>Live 3D Navigation</button>
+              <button className="ns-live-open" onClick={() => void session.live.open()}>AR Directions</button>
             )}
           </>
         ) : library ? (
@@ -219,7 +219,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
               ))}
             </select>
             {ready && snapshot.geometry && (
-              <button className="ns-live-open" onClick={() => void session.live.open()}>Live 3D Navigation</button>
+              <button className="ns-live-open" onClick={() => void session.live.open()}>AR Directions</button>
             )}
           </>
         ) : (

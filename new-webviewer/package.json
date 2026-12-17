@@ -14,6 +14,7 @@
     },
     "dependencies": {
         "@playcanvas/supersplat-viewer": "^1.44.0",
+        "@techstark/opencv-js": "^5.0.0-release.1",
         "playcanvas": "^2.24.3",
         "react": "^19.3.1",
         "react-dom": "^19.3.1"

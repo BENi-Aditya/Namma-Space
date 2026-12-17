@@ -825,6 +825,7 @@ export class ViewerSession {
         if (this.geometry.world && this.snapshot.collisionEnabled) this.geometryChanged();
       },
       overlay: () => this.liveOverlay,
+      hall: () => this.library?.model.id === 'auditorium_30k_room_only',
       route: {
         setRoute: (path, unit) => this.route()?.setRoute(path, unit),
         setProgress: (segment, feet) => this.routeLayer?.setProgress(segment, feet),
