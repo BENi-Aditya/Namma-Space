@@ -163,6 +163,19 @@ export class SplatRenderer {
     camera.camera.farClip = Math.max(depth + this.clipRadius, this.sceneScale * 4);
   }
 
+  /** Draw fewer pixels (a phone's screen has three times as many as it needs); null restores. */
+  capPixelRatio(ratio: number | null) {
+    const app = this.handle?.app;
+    if (!app || this.destroyed) return;
+    const device = app.graphicsDevice as unknown as { maxPixelRatio: number };
+    this.originalRatio ??= device.maxPixelRatio;
+    device.maxPixelRatio = ratio ?? this.originalRatio ?? device.maxPixelRatio;
+    if (ratio === null) this.originalRatio = null;
+    app.resizeCanvas();
+    app.renderNextFrame = true;
+  }
+  private originalRatio: number | null = null;
+
   /** The engine application, for drawing extra things into the same scene. */
   get app(): AppBase | null {
     return this.handle?.app ?? null;

@@ -7,6 +7,7 @@
  * second at most). Moving the user's marker each frame only changes one entity's transform.
  */
 import { BLEND_NORMAL, Color, CULLFACE_NONE, Entity, Mesh, MeshInstance, PRIMITIVE_TRIANGLES, StandardMaterial, type AppBase } from 'playcanvas';
+import { categoryIndex, type SpatialMesh } from '../spatial/types';
 import { arrow, along, chevron, disc, emptyShape, projectOnSegment, ribbon, ring, splitRoute, type Shape } from '../live/routeGeometry';
 import type { Vec3Tuple } from '../utils/math';
 
@@ -35,6 +36,8 @@ export class RouteLayer {
   private unit = 1;
   private shown = true;
   private destroyed = false;
+  /** Walls and obstacles drawn into depth only, so the route hides behind them like the real floor would. */
+  private occluder: { entity: Entity; mesh: Mesh; material: StandardMaterial } | null = null;
   /**
    * Splats do not write depth and this scan has floaters at eye height, so a route drawn with
    * them would be hidden behind loose splats. It goes in a layer drawn after them instead.
@@ -96,6 +99,44 @@ export class RouteLayer {
     this.shown = visible;
     for (const part of Object.values(this.parts)) if (part.mesh) part.entity.enabled = visible;
     this.app.renderNextFrame = true;
+  }
+
+  /**
+   * Seat blocks and walls hide the floor behind them. Splats write no depth, so without this the
+   * route would be drawn on top of whatever is in front of it, and look as if it ran through
+   * the chairs. The collision walls go into depth without any colour.
+   */
+  setOccluder(mesh: SpatialMesh | null) {
+    if (this.occluder) {
+      this.occluder.entity.destroy();
+      this.occluder.mesh.destroy();
+      this.occluder.material.destroy();
+      this.occluder = null;
+    }
+    if (!mesh || this.destroyed) return;
+    const wall = categoryIndex('wall'), obstacle = categoryIndex('obstacle');
+    const positions: number[] = [];
+    for (let t = 0; t < mesh.categories.length; t++) {
+      if (mesh.categories[t] !== wall && mesh.categories[t] !== obstacle) continue;
+      for (let k = 0; k < 9; k++) positions.push(mesh.positions[t * 9 + k]);
+    }
+    if (!positions.length) return;
+    const material = new StandardMaterial();
+    material.redWrite = material.greenWrite = material.blueWrite = material.alphaWrite = false;
+    material.depthWrite = true;
+    material.cull = CULLFACE_NONE;
+    material.update();
+    const geometry = new Mesh(this.app.graphicsDevice);
+    geometry.setPositions(positions);
+    const normals: number[] = [];
+    for (let i = 0; i < positions.length; i += 3) normals.push(0, 1, 0);
+    geometry.setNormals(normals);
+    geometry.setIndices(Array.from({ length: positions.length / 3 }, (_, i) => i));
+    geometry.update(PRIMITIVE_TRIANGLES);
+    const entity = new Entity('route-occluder', this.app);
+    this.app.root.addChild(entity);
+    entity.addComponent('render', { meshInstances: [new MeshInstance(geometry, material)], layers: [this.layer], castShadows: false });
+    this.occluder = { entity, mesh: geometry, material };
   }
 
   /** A new route (model space, floor level). Resets progress. */
@@ -176,6 +217,7 @@ export class RouteLayer {
   }
 
   destroy() {
+    this.setOccluder(null);
     this.clear();
     this.destroyed = true;
     for (const part of Object.values(this.parts)) {

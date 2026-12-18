@@ -309,6 +309,7 @@ export class ViewerSession {
   private routeLayer: RouteLayer | null = null;
   private liveFeet: Vec3Tuple | null = null;
   private liveHold = false;
+  private lastLiveFrame = 0;
   /** Keep live navigation open while a room is loaded (a building's room change). */
   holdLive(on: boolean) {
     this.liveHold = on;
@@ -920,6 +921,7 @@ export class ViewerSession {
     if (!this.routeLayer || (this.routeLayer as unknown as { app: unknown }).app !== app) {
       this.routeLayer?.destroy();
       this.routeLayer = new RouteLayer(app);
+      this.routeLayer.setOccluder(this.geometry.world?.mesh ?? null);
     }
     return this.routeLayer;
   }
@@ -975,6 +977,7 @@ export class ViewerSession {
         return { eye: pose.position, yaw: pose.yaw };
       },
       setPerformance: (on) => {
+        this.renderer?.capPixelRatio(on ? 1 : null);
         if (on) {
           this.savedQuality ??= this.quality ?? 'default';
           this.setQuality('performance');
@@ -1015,7 +1018,13 @@ export class ViewerSession {
           }
         },
       },
-      requestFrame: () => this.renderer?.requestFrame(),
+      // drawing at the phone's full tracking rate (60 a second) is more than the splats can keep up with
+      requestFrame: () => {
+        const now = performance.now();
+        if (now - this.lastLiveFrame < 30) return;
+        this.lastLiveFrame = now;
+        this.renderer?.requestFrame();
+      },
     };
   }
 
