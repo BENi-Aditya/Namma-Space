@@ -4,7 +4,7 @@ Smartphone captures to indoor 3D reconstruction and browser exploration, for IIT
 
 ## Explore Powai on Windows
 
-**[Windows walkthrough and import guide](Juspay-AR/Architectural-Reconstruction/V4/Share/README.md)** · [Open the model folder](Juspay-AR/Architectural-Reconstruction/V4/Share) · [iPhone motion testing](Juspay-AR/PowaiAR/README.md)
+**[Download the Windows ZIP (42.3 MiB)](https://raw.githubusercontent.com/BENi-Aditya/Namma-Space/feature/powai-navigation/Juspay-AR/Architectural-Reconstruction/V4/Share/Namma-Space-Powai-Windows.zip)** · [Windows walkthrough and import guide](Juspay-AR/Architectural-Reconstruction/V4/Share/README.md) · [Open the model folder](Juspay-AR/Architectural-Reconstruction/V4/Share) · [iPhone motion testing](Juspay-AR/PowaiAR/README.md)
 
 Download [Powai-Walkthrough.html](https://raw.githubusercontent.com/BENi-Aditya/Namma-Space/feature/powai-navigation/Juspay-AR/Architectural-Reconstruction/V4/Share/Powai-Walkthrough.html) and open the saved file in Edge or Chrome. Choose **Lift lobby** or **Hall & corridors** from the Powai menu. To import the exports individually, download **Terra-Space.html** and the PLY files from the model folder. Use **Import models** in the saved viewer.
 
