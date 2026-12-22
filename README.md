@@ -2,7 +2,19 @@
 
 Smartphone captures to indoor 3D reconstruction and browser exploration, for IIT Bombay Techfest 2026-27. Team ID: **TM-C2093A5006E** (provided by team owner; portal registration not independently checked).
 
-**Current state: local prototype, not submission-ready.** Existing splats and mesh/point-cloud outputs load locally. A bounded NeRF training test passed on this Mac's MPS GPU. A fresh complete capture-to-export run, convincing indoor reconstruction quality, final video and portal submission remain outstanding. No measured FPS, metric scale, collision detection, POI search or AR capability is claimed.
+## Explore Powai on Windows
+
+**[Windows walkthrough and import guide](Juspay-AR/Architectural-Reconstruction/V4/Share/README.md)** · [Open the model folder](Juspay-AR/Architectural-Reconstruction/V4/Share) · [iPhone motion testing](Juspay-AR/PowaiAR/README.md)
+
+Download [Powai-Walkthrough.html](https://raw.githubusercontent.com/BENi-Aditya/Namma-Space/feature/powai-navigation/Juspay-AR/Architectural-Reconstruction/V4/Share/Powai-Walkthrough.html) and open the saved file in Edge or Chrome. Choose **Lift lobby** or **Hall & corridors** from the Powai menu. To import the exports individually, download **Terra-Space.html** and the PLY files from the model folder. Use **Import models** in the saved viewer.
+
+| Space | Portable model | First stop |
+|---|---|---|
+| Both spaces | [Powai.ply](Juspay-AR/Architectural-Reconstruction/V4/Share/Powai.ply) | Switch spaces in the viewer |
+| Lift lobby | [Powai-Lifts.ply](Juspay-AR/Architectural-Reconstruction/V4/Share/Powai-Lifts.ply) | Locations → COWRKS |
+| Hall & corridors | [Powai-Corridors.ply](Juspay-AR/Architectural-Reconstruction/V4/Share/Powai-Corridors.ply) | Locations → Juspay |
+
+The offline viewer is read-only. For POIs, overview, Model Editor and Super Editor, follow the [local studio setup](Juspay-AR/Architectural-Reconstruction/V4/Share/README.md). The native iPhone app supports motion testing and experimental Live AR. Geometry is estimated and on-site localization remains unverified.
 
 ## Public deployment
 
