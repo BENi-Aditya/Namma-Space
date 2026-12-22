@@ -1,0 +1,8 @@
+xcuserdata/
+__pycache__/
+!Resources/Pilot.png
+
+!Resources/Namma.png
+!Resources/Brand.xcassets/AppIcon.appiconset/Icon.png
+Resources/*.js
+!Resources/Brand.xcassets/Namma.imageset/Namma.png

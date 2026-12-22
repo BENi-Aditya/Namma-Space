@@ -311,7 +311,7 @@
       "method": "splatfacto",
       "timestamp": "2026-12-17",
       "defaultAsset": "gaussian",
-      "splat": "models/reception-best-6ca146/splat.ply",
+      "splat": "models/reception-best-6ca146/public.compressed.ply",
       "publicSplat": "models/reception-best-6ca146/public.compressed.ply",
       "units": "uncalibrated reconstruction units",
       "hosted": "backend",
@@ -344,7 +344,8 @@
           "zoom": 1
         }
       },
-      "boundaryConfig": "boundaries/reception-best-6ca146.json"
+      "boundaryConfig": "boundaries/reception-best-6ca146.json",
+      "originalSplat": "models/reception-best-6ca146/splat.ply"
     },
     {
       "id": "reception-refined",
@@ -393,7 +394,7 @@
       "method": "splatfacto",
       "timestamp": "2026-12-17",
       "defaultAsset": "gaussian",
-      "splat": "models/auditorium-img-3324-clean-fb9c67/splat.ply",
+      "splat": "models/auditorium-img-3324-clean-fb9c67/public.compressed.ply",
       "publicSplat": "models/auditorium-img-3324-clean-fb9c67/public.compressed.ply",
       "units": "uncalibrated reconstruction units",
       "hosted": "backend",
@@ -426,7 +427,116 @@
           "zoom": 1
         }
       },
-      "boundaryConfig": "boundaries/auditorium-img-3324-clean-fb9c67.json"
+      "boundaryConfig": "boundaries/auditorium-img-3324-clean-fb9c67.json",
+      "originalSplat": "models/auditorium-img-3324-clean-fb9c67/splat.ply"
+    },
+    {
+      "id": "powai-lifts",
+      "name": "Powai · Lift lobby",
+      "defaultAsset": "gaussian",
+      "method": "architecture",
+      "glb": "models/powai-v3/Lifts.glb",
+      "ply": "models/powai-v4/Powai.ply",
+      "splat": "models/powai-lifts/splat.ply",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "bounds": [
+        9.367979049682617,
+        9.733091354370117,
+        2.8380000591278076
+      ],
+      "splatCount": 635229,
+      "units": "estimated metres",
+      "boundaryConfig": "boundaries/powai-lifts.json",
+      "viewState": {
+        "camera": {
+          "position": [
+            1.423989639282226,
+            -1.8205454635620117,
+            0.21900002956390385
+          ],
+          "target": [
+            1.423989639282226,
+            -0.8205454635620117,
+            0.17900002956390385
+          ],
+          "quaternion": [
+            0.6928241717107472,
+            0.0,
+            0.0,
+            0.721106557377838
+          ],
+          "fov": 50,
+          "near": 0.01,
+          "far": 1000,
+          "zoom": 1
+        }
+      },
+      "powai": {
+        "file": "Lifts.glb",
+        "offset": [
+          6.686010360717773,
+          1.3309999704360962,
+          -3.7905454635620117
+        ]
+      }
+    },
+    {
+      "id": "powai-corridors",
+      "name": "Powai · Hall & corridors",
+      "defaultAsset": "gaussian",
+      "method": "architecture",
+      "glb": "models/powai-v3/Office.glb",
+      "ply": "models/powai-v4/Powai.ply",
+      "splat": "models/powai-corridors/splat.ply",
+      "cameraUp": [
+        0,
+        0,
+        1
+      ],
+      "bounds": [
+        14.5,
+        18.695999145507812,
+        2.8399999141693115
+      ],
+      "splatCount": 1402912,
+      "units": "estimated metres",
+      "boundaryConfig": "boundaries/powai-corridors.json",
+      "viewState": {
+        "camera": {
+          "position": [
+            4.579999923706055,
+            1.708000144958496,
+            0.2199999570846558
+          ],
+          "target": [
+            4.579999923706055,
+            2.708000144958496,
+            0.1799999570846558
+          ],
+          "quaternion": [
+            0.6928241717107472,
+            0.0,
+            0.0,
+            0.721106557377838
+          ],
+          "fov": 50,
+          "near": 0.01,
+          "far": 1000,
+          "zoom": 1
+        }
+      },
+      "powai": {
+        "file": "Office.glb",
+        "offset": [
+          -4.579999923706055,
+          1.3300000429153442,
+          5.748000144958496
+        ]
+      }
     }
   ],
   "latest": "auditorium-img-3324-clean-fb9c67"

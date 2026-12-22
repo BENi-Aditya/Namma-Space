@@ -144,3 +144,10 @@ apps/viewer/models
 
 # Local photo refinement dependencies and capture cache
 /.work-photo/
+
+# Local Powai captures and machine state
+Juspay-AR/work/
+Juspay-AR/*.MOV
+**/xcuserdata/
+**/.DS_Store
+Juspay-AR/Architectural-Reconstruction/V4/Share/*.zip

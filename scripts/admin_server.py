@@ -53,7 +53,7 @@ def environment():
 def models():
     data = json.loads((APP / 'models.json').read_text(encoding='utf-8'))
     for m in data['models']:
-        key = {'gaussian':'splat', 'pointcloud':'pointcloud', 'stl':'stl'}.get(m.get('defaultAsset'), 'pointcloud')
+        key = {'powai':'ply', 'gaussian':'splat', 'pointcloud':'pointcloud', 'stl':'stl'}.get(m.get('defaultAsset'), 'pointcloud')
         m['ready'] = bool(m.get(key) and resolve_asset_path(APP, m[key]).is_file())
     return data
 

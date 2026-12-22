@@ -561,7 +561,9 @@ export function buildMaquette(b: Building, spaceOf: (modelId: string) => Space, 
   b.floors.forEach((f, level) => {
     const { solid, glass, landings } = common.get(f.id)!;
     const list = onFloor(f.id);
-    const paths = made.paths.filter((p) => p.floorId === f.id).map((p) => p.points);
+    // Touching doorways can collapse to one point. Keep the logical link,
+    // but there is no corridor segment to extrude between those rooms.
+    const paths = made.paths.filter((p) => p.floorId === f.id && p.points.length >= 2).map((p) => p.points);
     const all = [...list.flatMap((r) => r.plan), ...paths.flat(), ...landings.flatMap(([x, z]): Point[] => [[x - 1.5, z - 1.5], [x + 1.5, z + 1.5]])];
     if (!all.length) all.push([-8, -6], [8, 6]);
     const pad = level ? 2 : 6;

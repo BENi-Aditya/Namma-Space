@@ -1,0 +1,109 @@
+{
+ "version": 2,
+ "modelId": "powai-lifts",
+ "frame": "model",
+ "pois": [
+  {
+   "id": "powai-lifts-0",
+   "name": "Lift P1",
+   "position": {
+    "x": 1.4139896392822262,
+    "y": -0.9805454635620117,
+    "z": 0.019000029563903897
+   },
+   "category": "Other",
+   "description": "",
+   "info": "",
+   "floorId": "",
+   "hidden": false,
+   "thumbnail": null,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "powai-lifts-1",
+   "name": "Lift P2",
+   "position": {
+    "x": 1.4139896392822262,
+    "y": 1.219454536437988,
+    "z": 0.019000029563903897
+   },
+   "category": "Other",
+   "description": "",
+   "info": "",
+   "floorId": "",
+   "hidden": false,
+   "thumbnail": null,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "powai-lifts-2",
+   "name": "Lift P3",
+   "position": {
+    "x": 1.4139896392822262,
+    "y": 3.4194545364379882,
+    "z": 0.019000029563903897
+   },
+   "category": "Other",
+   "description": "",
+   "info": "",
+   "floorId": "",
+   "hidden": false,
+   "thumbnail": null,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "powai-lifts-3",
+   "name": "COWRKS",
+   "position": {
+    "x": 2.123989639282227,
+    "y": 1.219454536437988,
+    "z": 0.019000029563903897
+   },
+   "category": "Other",
+   "description": "",
+   "info": "",
+   "floorId": "",
+   "hidden": false,
+   "thumbnail": null,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "powai-lifts-4",
+   "name": "Booths",
+   "position": {
+    "x": -3.1060103607177734,
+    "y": -3.0105454635620115,
+    "z": 0.019000029563903897
+   },
+   "category": "Other",
+   "description": "",
+   "info": "",
+   "floorId": "",
+   "hidden": false,
+   "thumbnail": null,
+   "createdAt": "",
+   "updatedAt": ""
+  },
+  {
+   "id": "powai-lifts-5",
+   "name": "Corridor entrance",
+   "category": "Other",
+   "description": "",
+   "floorId": "",
+   "info": "",
+   "position": {
+    "x": -4.036010360717773,
+    "y": -3.030545463562012,
+    "z": 0.019000029563903897
+   },
+   "thumbnail": null,
+   "hidden": false,
+   "createdAt": "2026-12-22T07:32:42.306026000Z",
+   "updatedAt": "2026-12-22T07:32:42.306026000Z"
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juspay · Reconstruction review</title>
+<style>
+*{box-sizing:border-box}body{background:#11161c;color:#eff4fa;font:16px system-ui;margin:auto;padding:5vw;max-width:1400px}header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between}small,span,p{color:#afbdcb;font-size:14px}small{letter-spacing:2px}h1{font-size:clamp(24px,4vw,44px);letter-spacing:-1px;margin:12px 0 22px}button{font:inherit;padding:10px 14px;background:#202b36;border:1px solid #344456;border-radius:8px;color:inherit;cursor:pointer}button[aria-pressed=true]{background:#bcf3df;color:#123329}main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px}section{min-width:0}img,canvas{width:100%;display:block;background:#080c11;aspect-ratio:16/9;border-radius:10px;margin-bottom:14px}canvas{touch-action:none;cursor:grab}input{width:100%;accent-color:#8fe2c8;margin:20px 0}footer{margin-top:18px;border-top:1px solid #344456;padding-top:20px}p{line-height:1.6}strong{color:#a5ead5}@media(max-width:740px){main{grid-template-columns:1fr}}
+</style>
+<header><small>JUSPAY &nbsp; / &nbsp; POWAI</small><span>Recorded footage · Local test</span></header>
+<h1>Can the camera recognise this area?</h1><nav></nav>
+<main><section><img alt="Recorded corridor frame" id="shot"><header><b id="name"></b><span id="counter"></span></header>
+<input aria-label="Test frame" type="range" min="0" value="0" id="seek"><header><strong id="result"></strong><button id="next">Next frame →</button></header></section>
+<section><canvas width="960" height="540" aria-label="Interactive 3D point cloud"></canvas><header><b>3D landmarks</b><span id="count"></span></header><p>Drag to rotate. Scroll to zoom. Double-click to reset.</p></section></main>
+<footer><b id="summary"></b><span>Separate maps · Scale unverified</span></footer>
+<p>Each test frame was excluded from the reference images used for matching. The 3D maps still use the same recordings. A match identifies an area in replay. It does not confirm walking accuracy or measure distance.</p>
+<script>
+const zones=/*DATA*/;
+const $=s=>document.querySelector(s),c=$('canvas'),ctx=c.getContext('2d'),slider=$('#seek')
+let z,yaw=0,pitch=0,zoom=1,drag
+function draw(){
+ ctx.clearRect(0,0,960,540)
+ const a=Math.cos(yaw),b=Math.sin(yaw),d=Math.cos(pitch),e=Math.sin(pitch)
+ for(const [x,y,t,color] of z.pts){
+ const u=x*a+t*b,w=t*a-x*b,v=y*d-w*e,s=zoom*930/(4-w*d-y*e)
+ ctx.fillStyle=color;ctx.fillRect(480+u*s,270-v*s,3,3)
+ }}
+function frame(){
+ const i=+slider.value,r=z.frames[i]
+ $('#shot').src='data:image/jpeg;base64,'+r.img
+ $('#name').textContent=z.title
+ $('#counter').textContent='Frame '+(i+1)+' / '+z.frames.length
+ $('#result').textContent=r.hit?'Matched · '+r.hit.inliers+' aligned points':'No reliable match'
+ $('#result').style.color=r.hit?'#a5ead5':'#ffbe86'
+}
+function reset(){yaw=pitch=0;zoom=1;draw()}
+zones.forEach((item,i)=>{
+ const btn=document.createElement('button');btn.textContent=item.title;$('nav').append(btn)
+ btn.onclick=()=>{z=item;slider.max=z.frames.length-1;slider.value=0
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b===btn))
+ $('#count').textContent=z.pts.length.toLocaleString()+' points shown'
+ $('#summary').textContent=z.frames.filter(f=>f.hit).length+' of '+z.frames.length+' test frames matched in this area'
+ reset();frame()}
+})
+slider.oninput=frame;$('#next').onclick=()=>{slider.value=(+slider.value+1)%z.frames.length;frame()}
+c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)}
+c.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.009;pitch+=(e.clientY-drag[1])*.009;drag=[e.clientX,e.clientY];draw()}
+c.onlostpointercapture=()=>drag=null
+c.onwheel=e=>{e.preventDefault();zoom=Math.max(.3,Math.min(6,zoom*Math.exp(-e.deltaY*.001)));draw()}
+c.ondblclick=reset;$('nav button').click()
+</script></html>

@@ -360,6 +360,9 @@ export class ViewerSession {
   /** @param stage element the canvas is built in; @param surface element receiving input. */
   mount(stage: HTMLElement, surface: HTMLElement) {
     this.stage = stage;
+    const detachTextures = (window as Window & {
+      mountPowaiStudio?: (session: ViewerSession, stage: HTMLElement) => () => void
+    }).mountPowaiStudio?.(this, stage);
     this.detachInput = attachInput(surface, this.camera, (x, y) => {
       // while placing a location, a click chooses the spot instead of walking there
       if (this.pois.picking) return void this.placePoi(x, y, surface.clientWidth, surface.clientHeight);
@@ -396,6 +399,7 @@ export class ViewerSession {
     // ten times a second is plenty for guidance, and costs nothing while nobody moves
     const guide = setInterval(() => this.snapshot.status === 'ready' && this.navigator.update(), 100);
     return () => {
+      detachTextures?.();
       clearInterval(guide);
       this.live.close();
       this.routeLayer?.destroy();

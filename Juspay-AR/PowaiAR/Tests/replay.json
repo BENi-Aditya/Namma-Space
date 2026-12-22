@@ -1,0 +1,1395 @@
+[
+ {
+  "zone": "office",
+  "file": "0.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "102.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "105.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "108.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "11.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "111.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "113.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "114.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "117.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "12.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "120.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "123.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "126.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "129.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "132.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "135.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "137.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "138.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "141.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "142.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "144.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "147.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "15.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "150.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "151.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "153.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "156.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "158.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "159.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "162.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "164.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "165.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "168.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "170.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "171.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "174.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "177.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "179.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "18.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "180.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "183.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "186.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "188.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "189.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "192.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "195.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "197.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "198.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "201.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "204.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "207.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "21.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "210.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "213.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "216.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "219.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "221.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "222.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "225.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "228.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "231.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "234.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "237.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "24.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "240.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "243.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "246.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "249.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "252.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "253.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "255.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "258.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "261.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "264.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "267.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "27.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "270.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "273.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "274.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "276.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "279.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "282.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "285.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "286.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "288.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "291.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "294.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "295.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "297.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "3.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "30.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "300.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "303.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "306.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "308.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "309.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "312.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "315.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "318.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "321.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "324.0_640.jpg",
+  "hits": [
+   {
+    "ref": "Fans",
+    "inliers": 57,
+    "eye": [
+     -0.3107072285617255,
+     -0.7180589117330185,
+     1.5054854143247316
+    ],
+    "heading": 137.88681801040568
+   }
+  ]
+ },
+ {
+  "zone": "office",
+  "file": "327.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "33.0_640.jpg",
+  "hits": [
+   {
+    "ref": "Boxers",
+    "inliers": 22,
+    "eye": [
+     0.5380087580277516,
+     -4.045875680594514,
+     1.600298331077885
+    ],
+    "heading": -28.833623355873563
+   }
+  ]
+ },
+ {
+  "zone": "office",
+  "file": "330.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "333.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "336.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "339.0_640.jpg",
+  "hits": [
+   {
+    "ref": "Fans",
+    "inliers": 47,
+    "eye": [
+     -0.37605149061820414,
+     -1.5188751511503775,
+     1.479714974580994
+    ],
+    "heading": 146.37845367827913
+   }
+  ]
+ },
+ {
+  "zone": "office",
+  "file": "341.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "342.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "345.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "348.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "350.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "351.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "354.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "357.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "36.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "360.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "363.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "366.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "368.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "369.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "372.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "375.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "378.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "381.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "384.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "387.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "39.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "390.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "393.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "396.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "399.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "402.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "405.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "408.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "411.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "412.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "414.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "417.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "42.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "420.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "423.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "426.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "429.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "430.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "45.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "48.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "51.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "54.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "57.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "6.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "60.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "63.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "66.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "69.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "72.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "75.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "78.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "80.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "81.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "84.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "87.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "9.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "90.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "93.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "96.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "office",
+  "file": "99.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "0.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "102.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "108.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "114.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "12.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "120.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "126.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "132.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "138.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "144.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "150.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "156.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "162.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "168.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "174.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "18.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "180.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "186.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "192.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "198.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "204.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "210.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "216.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "222.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "228.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "234.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "24.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "240.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "246.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "252.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "258.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "264.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "270.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "276.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "282.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "288.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "294.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "30.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "300.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "306.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "312.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "318.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "324.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "330.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "336.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "342.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "348.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "354.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "36.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "360.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "366.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "372.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "378.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "384.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "390.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "396.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "402.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "408.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "414.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "42.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "420.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "426.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "432.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "438.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "444.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "450.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "456.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "462.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "468.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "474.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "48.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "480.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "486.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "492.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "498.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "504.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "510.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "516.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "522.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "528.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "534.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "54.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "540.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "546.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "552.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "558.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "564.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "570.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "576.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "582.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "588.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "594.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "6.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "60.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "600.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "606.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "612.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "618.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "624.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "66.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "72.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "78.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "84.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "90.0_640.jpg",
+  "hits": []
+ },
+ {
+  "zone": "lift",
+  "file": "96.0_640.jpg",
+  "hits": []
+ }
+]

@@ -1,0 +1,160 @@
+{
+  "modelId": "powai-corridors",
+  "version": 2,
+  "frame": "model",
+  "pois": [
+    {
+      "id": "powai-corridors-0",
+      "name": "Juspay PS-9",
+      "position": {
+        "x": 0.6999999237060548,
+        "y": 6.688000144958496,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "powai-corridors-1",
+      "name": "Iris",
+      "position": {
+        "x": 3.3299999237060547,
+        "y": 6.1880001449584965,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "powai-corridors-2",
+      "name": "Exit door",
+      "position": {
+        "x": 4.659999923706055,
+        "y": 6.7280001449584965,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "powai-corridors-3",
+      "name": "Glazed gate",
+      "position": {
+        "x": 6.1299999237060545,
+        "y": 6.448000144958496,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "powai-corridors-4",
+      "name": "PS-8",
+      "position": {
+        "x": -5.2900000762939445,
+        "y": 6.448000144958496,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "powai-corridors-5",
+      "name": "Main hall",
+      "position": {
+        "x": 4.579999923706055,
+        "y": 0.9080001449584962,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "powai-corridors-6",
+      "name": "South corridor",
+      "position": {
+        "x": 4.579999923706055,
+        "y": -5.251999855041504,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "powai-corridors-7",
+      "name": "Boxers",
+      "position": {
+        "x": 4.3399999237060545,
+        "y": 3.6780001449584963,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "powai-corridors-8",
+      "name": "Fans",
+      "position": {
+        "x": 4.819999923706055,
+        "y": 3.6780001449584963,
+        "z": 0.01999995708465585
+      },
+      "category": "Other",
+      "description": "",
+      "info": "",
+      "floorId": "",
+      "hidden": false,
+      "thumbnail": null,
+      "createdAt": "",
+      "updatedAt": ""
+    }
+  ]
+}
