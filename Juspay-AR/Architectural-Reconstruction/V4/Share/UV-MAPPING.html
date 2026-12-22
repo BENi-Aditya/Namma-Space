@@ -1,0 +1,243 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Namma Space | UV mapping</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101215;color:#e6e8ec;font:16px/1.65 'Segoe UI',sans-serif}main{max-width:920px;margin:auto;padding:6vh 5vw 10vh}h1{font-size:clamp(36px,6vw,64px);line-height:1.1;letter-spacing:-.05em;margin:18px 0}h2{border-top:1px solid #393b40;padding-top:24px;margin-top:42px;letter-spacing:-.025em}a{color:#ffb672;text-underline-offset:4px}strong{color:white}blockquote,pre{margin:24px 0;padding:14px 22px;background:#21242a;border-radius:10px;border-left:4px solid #ff9f43}pre{overflow:auto}table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:12px;text-align:left;border-bottom:1px solid #373b40}th{color:#ffb672}li{margin:.6em 0}ol{padding-left:1.4em}ol li::marker{color:#ff9f43;font-weight:bold}header{color:#ff9f43;font-weight:bold;letter-spacing:.18em;font-size:13px}nav{margin:22px 0}nav a{display:inline-block;border-radius:8px;background:#ff9f43;color:#17191e;font-weight:650;padding:10px 16px;text-decoration:none;margin:6px 8px 0 0}nav a+a{background:#292c33;color:white}code{font-family:Consolas,monospace}td{overflow-wrap:anywhere}@media print{body,strong,a,th{color:black;background:white}nav{display:none}}
+</style><main><header>NAMMA SPACE &nbsp; / &nbsp; POWAI &nbsp; + &nbsp; 04</header><nav><a href="START-HERE.html">← Windows guide</a><a href="Powai-Walkthrough.html">Open walkthrough</a></nav><h1 id="how-we-uv-mapped-powai">How we UV-mapped Powai</h1>
+<p><strong>Namma Space · Lift lobby and Hall &amp; corridors ·
+V4</strong></p>
+<p>A photo of a corridor already contains perspective. If we paste that
+photo onto a wall, the 3D camera applies perspective a second time. A
+rectangular poster becomes a trapezoid and its lettering stretches. We
+solved that problem in two stages. First we made a front-facing image of
+each surface. Then we assigned each corner of the 3D surface a position
+in that image.</p>
+<blockquote>
+<p><strong>See it yourself.</strong> Open
+<strong>Powai-Walkthrough.html</strong> in Edge or Chrome. Select
+<strong>Hall &amp; corridors → Locations → Juspay</strong>. Drag to
+change the viewing angle. The lettering stays attached to the surface
+because the texture coordinates belong to the mesh.</p>
+</blockquote>
+<h2 id="01--from-phone-footage-to-a-flat-texture">01 · From phone
+footage to a flat texture</h2>
+<p>We built architectural geometry from estimated dimensions and
+selected reference frames by hand. The texture code uses two
+approaches.</p>
+<table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Source and processing</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lift lobby travertine</td>
+<td>Four corners in the 60 s frame, perspective correction</td>
+<td>1024 × 900 JPEG</td>
+</tr>
+<tr>
+<td>Boxers artwork</td>
+<td>33 s reference, with 36 s and 42 s frames for coverage</td>
+<td>1500 × 1200 JPEG</td>
+</tr>
+<tr>
+<td>Juspay lettering</td>
+<td>171 s frame, perspective correction, colour cleanup and a
+brightness-derived alpha mask</td>
+<td>530 × 272 PNG</td>
+</tr>
+<tr>
+<td>Carpet</td>
+<td>368 s frame, perspective correction and a brightness adjustment</td>
+<td>1856 × 1700 JPEG</td>
+</tr>
+</tbody>
+</table>
+<p>For a flat surface, we marked corners in <strong>top-left, top-right,
+bottom-right, bottom-left</strong> order. OpenCV computed a homography,
+a transform that maps those four points to a rectangle. Our
+640-pixel-wide reference images correspond to 2816-pixel-wide frames, so
+the source coordinates scale by <strong>2816 / 640 = 4.4</strong>.</p>
+<p>This example follows the lift lobby crop in <code>V3/model.py</code>.
+It requires the original extracted frame.</p>
+<pre class="python"><code>import cv2 as cv
+import numpy as np
+
+frame = cv.imread(&quot;V2/Lift/frames/60.0_2816.jpg&quot;)
+corners = np.float32([(278, 73), (535, 99), (568, 351), (265, 352)]) * 4.4
+target = np.float32([(0, 0), (1024, 0), (1024, 900), (0, 900)])
+H = cv.getPerspectiveTransform(corners, target)
+image = cv.warpPerspective(frame, H, (1024, 900), flags=cv.INTER_CUBIC)
+cv.imwrite(&quot;Travertine.jpg&quot;, image)</code></pre>
+<p>For partially visible artwork, we matched SIFT features across frames
+with FLANN, filtered ambiguous matches using a 0.74 distance ratio and
+estimated a homography with USAC_MAGSAC. We aligned each extra frame to
+the reference before rectification. Overlapping pixels helped match
+brightness per colour channel. We reduced the weight near image edges,
+favoured the reference and inpainted any remaining holes. Those filled
+areas are estimates.</p>
+<h2 id="02--from-flat-texture-to-3d-surface">02 · From flat texture to
+3D surface</h2>
+<p><strong>U</strong> is the horizontal position in the image.
+<strong>V</strong> is the vertical position. Each triangle corner
+carries a pair of values. The renderer interpolates those pairs across
+the triangle to decide which pixels to sample.</p>
+<p>The exporter works in object-local coordinates before placing the
+object in the room. For a box with width <code>w</code>, depth
+<code>d</code>, height <code>h</code>, local vertex <code>(x,y,z)</code>
+and face normal <code>N</code>, the default projection is:</p>
+<pre class="python"><code>u = y / d if abs(N[0]) &gt; 0.8 else x / w
+v = y / d if abs(N[2]) &gt; 0.8 else z / h
+U, V = u + 0.5, 0.5 - v</code></pre>
+<p>A front wall uses X and Z, a side wall uses Y and Z, and a floor uses
+X and Y. For a front panel, the top-left vertex at
+<code>x = -w/2, z = h/2</code> maps to <code>(0, 0)</code>. The
+bottom-right maps to <code>(1, 1)</code>. The camera can move without
+changing those coordinates.</p>
+<h3 id="why-the-carpet-keeps-its-scale">Why the carpet keeps its
+scale</h3>
+<p>A single image stretched across the whole hall would make the pattern
+too large. We set repeat distances in model metres before applying the
+same centring and V flip.</p>
+<table>
+<thead>
+<tr>
+<th>Material</th>
+<th>Horizontal coordinate</th>
+<th>Vertical coordinate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Carpet</td>
+<td>x / 1.26</td>
+<td>y / 1.16</td>
+</tr>
+<tr>
+<td>Cross</td>
+<td>y / 1.42</td>
+<td>x / 1.90</td>
+</tr>
+<tr>
+<td>Oak</td>
+<td>x / 0.96</td>
+<td>z / 1.36</td>
+</tr>
+</tbody>
+</table>
+<p>Coordinates can extend beyond 0–1. The viewer uses mirrored repeats
+along both axes, sRGB colour, <code>flipY = false</code> and anisotropy
+4. Mirroring reduces abrupt seams but may reveal repeated patterns. Text
+and logos need their own fitted surfaces.</p>
+<h3 id="a-curved-exception">A curved exception</h3>
+<p>The fire extinguisher label bends around a cylinder. We traced five
+pairs of points along the label edges and interpolated them with a cubic
+spline. OpenCV remapped the curved print to a 440 × 364 image. A
+separate strip of geometry samples 45 angles from −1.16 to 1.21 radians.
+U advances across the arc and V runs vertically. This keeps the print
+from stretching at the sides like a flat projection would.</p>
+<h2 id="03--keeping-the-texture-aligned-after-displacement">03 · Keeping
+the texture aligned after displacement</h2>
+<p>V4 subdivides selected porcelain and carpet top faces. For each
+original top face we fit an affine transform from its six triangle
+vertices with least squares, using rows of <code>[x, y, 1]</code> to
+predict <code>[U, V]</code>. We apply that transform to every new grid
+vertex. Height changes Z, while the UV calculation still uses X and
+Y.</p>
+<p>The configured displacement scales are <strong>0.34 mm for
+tile</strong> and <strong>1.8 mm for carpet</strong>. The effect fades
+over the outer 55 mm. Normals are recomputed from the height gradients.
+These are rendering choices, not measurements of the actual floor.</p>
+<h2 id="04--what-travels-inside-the-ply">04 · What travels inside the
+PLY</h2>
+<p>The GLB meshes store UVs in <code>TEXCOORD_0</code> alongside
+positions and normals. Material references point to embedded images. The
+portable PLY has two layers.</p>
+<ul>
+<li>The standard triangle mesh carries RGB sampled at vertices. A
+generic viewer can show this simpler representation.</li>
+<li>A custom <code>terra_scene</code> element carries compressed GLB
+data, light fields and viewer settings. Terra Space reads this section
+to recover full textures. Saving through a generic PLY editor may
+discard it.</li>
+</ul>
+<p>Use <strong>Terra-Space.html → Import models → Powai.ply</strong> for
+both spaces. The matching viewer checks the embedded payload against its
+supported exports. A custom rebuild that changes the payload also needs
+a rebuilt viewer with the updated hashes.</p>
+<h2 id="05--check-the-result">05 · Check the result</h2>
+<p>Run these commands in PowerShell from the repository root. The first
+check needs Python 3 and the second uses a recent Node.js runtime.</p>
+<pre class="powershell"><code>cd Juspay-AR/Architectural-Reconstruction/V4
+py -3 check_uv.py
+node check.mjs</code></pre>
+<table>
+<thead>
+<tr>
+<th>Export</th>
+<th style="text-align: right;">UV pairs</th>
+<th style="text-align: right;">Primitives with image textures</th>
+<th style="text-align: right;">Displaced primitives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lifts.glb</td>
+<td style="text-align: right;">251,370</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>Office.glb</td>
+<td style="text-align: right;">376,974</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">4</td>
+</tr>
+</tbody>
+</table>
+<p>These counts cover stored mesh primitives before scene instancing.
+The Python check verifies matching position and UV counts, finite
+coordinates and embedded base-colour images. The Node check compares the
+unpacked GLBs with their source files. Visual inspection still matters
+for mirrored text, seams and scale.</p>
+<h2 id="source-guide">Source guide</h2>
+<p>All paths below are relative to
+<code>Juspay-AR/Architectural-Reconstruction/</code>. The shared ZIP
+runs offline. Recreating the original crops requires the local source
+frames, which are excluded from the public repository.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Look here for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>04_Textures/manifest.json</code></td>
+<td>Timestamps, corners, output sizes and gains</td>
+</tr>
+<tr>
+<td><code>04_Textures/align.py</code> and <code>bake.py</code></td>
+<td>Frame matching, warping, blending and alpha extraction</td>
+</tr>
+<tr>
+<td><code>03_Geometry/export.py</code></td>
+<td>Face projection, repeat scales and GLB attributes</td>
+</tr>
+<tr>
+<td><code>V3/model.py</code></td>
+<td>Lift crops, material assignments and the cylinder UV override</td>
+</tr>
+<tr>
+<td><code>V4/export.py</code></td>
+<td>Displacement, UV transfer and PLY packaging</td>
+</tr>
+<tr>
+<td><code>V4/load.js</code> and <code>package.js</code></td>
+<td>Texture sampling and unpacking</td>
+</tr>
+</tbody>
+</table>
+</main></html>

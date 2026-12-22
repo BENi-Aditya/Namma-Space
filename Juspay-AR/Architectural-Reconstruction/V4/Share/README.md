@@ -74,3 +74,8 @@ python scripts\admin_server.py --port 8080 --no-browser
 **Sharing tip**  •  Send the ZIP as a WhatsApp document. For a single-file tour, send **Powai-Walkthrough.html**. If the recipient already has the matching viewer, **Powai.ply** contains both spaces.
 
 Dimensions are estimated from footage. The Windows tour uses a virtual camera. Live AR needs a supported iPhone and on-site calibration.
+
+
+## Behind the scenes
+
+[How we UV-mapped Powai](UV-MAPPING.md) explains how we turned phone footage into surface textures. In the Windows folder, open **UV-MAPPING.html** for the browser edition.

@@ -16,6 +16,12 @@ Download [Powai-Walkthrough.html](https://raw.githubusercontent.com/BENi-Aditya/
 
 The offline viewer is read-only. For POIs, overview, Model Editor and Super Editor, follow the [local studio setup](Juspay-AR/Architectural-Reconstruction/V4/Share/README.md). The native iPhone app supports motion testing and experimental Live AR. Geometry is estimated and on-site localization remains unverified.
 
+## How the Powai textures were mapped
+
+[Read the UV mapping guide](Juspay-AR/Architectural-Reconstruction/V4/Share/UV-MAPPING.md) to follow a frame from the lift lobby through perspective correction, planar and cylindrical mapping, floor displacement and portable export.
+
+[Texture extraction](Juspay-AR/Architectural-Reconstruction/04_Textures/bake.py) · [UV projection](Juspay-AR/Architectural-Reconstruction/03_Geometry/export.py) · [Custom surfaces](Juspay-AR/Architectural-Reconstruction/V3/model.py) · [Export checks](Juspay-AR/Architectural-Reconstruction/V4/check_uv.py)
+
 ## Public deployment
 
 Live model library: **https://namma-space-omega.vercel.app/**
