@@ -6,9 +6,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Viewer } from './components/Viewer';
 import { downloadModel, loadManifest, loadScene, locationIndex, type LibraryPoi, type LibraryScene } from './library/loadModel';
 import type { Manifest } from './library/manifest';
+import { stubSplatFile } from './library/stubScene';
 
 const params = new URLSearchParams(location.search);
 const renderer = params.has('webgl') ? 'webgl' : 'webgpu';
+/** ?ar: the camera is the picture. No 3D model is downloaded or shown. */
+const arOnly = params.has('ar');
 
 /** ?run=ID shows the blob removal an Automate run proposes, before it is approved. */
 function previewOf(modelId: string): string | undefined {
@@ -58,7 +61,7 @@ export default function App() {
     const label = `Downloading ${model.name}`;
     setFetching({ label, progress: 0, error: null });
     loadScene(model, abort.signal, previewOf(model.id))
-      .then(async (scene) => ({ scene, ...(await downloadModel(model, (progress) => setFetching({ label, progress, error: null }), abort.signal, scene.hidden)) }))
+      .then(async (scene) => arOnly ? { scene, file: stubSplatFile(model.id), blobs: null } : ({ scene, ...(await downloadModel(model, (progress) => setFetching({ label, progress, error: null }), abort.signal, scene.hidden)) }))
       .then(({ file, blobs, scene }) => {
         setLoaded({ file, scene: { ...scene, blobs } });
         setFetching(null);
@@ -94,6 +97,7 @@ export default function App() {
     <Viewer
       initialFile={loaded?.file}
       renderer={renderer}
+      arOnly={arOnly}
       fetching={fetching}
       // exploring is view only; the Model Editor (?edit) has every tool. Without the local
       // server its changes stay in the visitor's own browser

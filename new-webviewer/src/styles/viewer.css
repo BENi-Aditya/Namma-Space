@@ -376,3 +376,7 @@
 }
 .ns-live-overlay[data-mode="webxr"] .ns-live-main { justify-content:center; color:#ffca53; }
 .ns-live-overlay[data-mode="webxr"] .ns-live-main strong { font-size:clamp(18px,5vw,24px); }
+
+/* AR link: no model, no viewer chrome; the camera and the AR card are the whole page */
+.ns-ar-only { background: #0b0d10; }
+.ns-ar-only :is(.ns-stage, .ns-surface, .ns-brand, .ns-toolbar, .ns-map, .ns-hint, .ns-poi-card, .ns-search, .ns-nav, .ns-automate) { display: none !important; }

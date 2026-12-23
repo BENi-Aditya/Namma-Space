@@ -45,12 +45,14 @@ export interface ViewerProps {
   allowUpload?: boolean;
   /** Only the space, its locations and the floor plan: no editing tools. */
   viewOnly?: boolean;
+  /** Open straight into camera AR; the model is not drawn. */
+  arOnly?: boolean;
 }
 
 export type Panel = 'info' | 'settings' | 'spatial' | 'cleanup' | 'aiclean' | 'pois' | null;
 
 /** The embeddable Namma Space viewer. Fills its parent element. */
-export function Viewer({ initialFile, initialViewConfig, initialGeometry, initialPois, library, fetching, renderer, allowUpload = true, viewOnly = false }: ViewerProps) {
+export function Viewer({ initialFile, initialViewConfig, initialGeometry, initialPois, library, fetching, renderer, allowUpload = true, viewOnly = false, arOnly = false }: ViewerProps) {
   const [session] = useState(() => new ViewerSession(renderer));
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -92,6 +94,10 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
 
   const initialPoi = library?.initialPoi;
   const sceneReady = snapshot.status === 'ready';
+  // a visitor who scanned an AR link goes straight to choosing a destination
+  useEffect(() => {
+    if (arOnly && sceneReady && snapshot.geometry) void session.live.open(initialPoi);
+  }, [arOnly, sceneReady, !!snapshot.geometry, session]);
   useEffect(() => {
     if (initialPoi && sceneReady) session.chooseDestination(initialPoi);
   }, [session, initialPoi, sceneReady]);
@@ -132,7 +138,7 @@ export function Viewer({ initialFile, initialViewConfig, initialGeometry, initia
   return (
     <div
       ref={rootRef}
-      className={viewOnly ? 'ns-viewer ns-view' : 'ns-viewer'}
+      className={`${viewOnly ? 'ns-viewer ns-view' : 'ns-viewer'}${arOnly ? ' ns-ar-only' : ''}`}
       onDragEnter={(e) => {
         if (!hasFiles(e)) return;
         e.preventDefault();
