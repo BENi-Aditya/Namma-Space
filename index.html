@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111318"><meta name="description" content="Try the guided 3D route from the Powai lift lobby to Juspay PS-9.">
+<title>Namma Space · Powai navigation</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111318;color:#fff;font:15px system-ui,sans-serif;overflow:hidden;--accent:#ffa449;--panel:#101215ed}
+canvas{position:fixed;inset:0;touch-action:none}button,select,input{font:inherit;color:inherit;accent-color:var(--accent);cursor:pointer}button,select{border:0;background:#ffffff12;border-radius:12px;padding:10px;min-height:42px}button:disabled,input:disabled{opacity:.55}button:active{transform:scale(.97)}option{background:#17191f}header,footer{position:fixed;left:50%;transform:translateX(-50%);width:min(460px,94%);background:var(--panel);border:1px solid #ffffff25;border-radius:20px;padding:13px;box-shadow:0 8px 28px #0002}
+header{top:max(12px,env(safe-area-inset-top))}footer{bottom:max(14px,env(safe-area-inset-bottom))}
+.row{display:flex;align-items:center;gap:9px;justify-content:space-between}strong{font-size:13px;letter-spacing:.12em;margin-right:auto}img{width:32px;border-radius:8px}.tag,b,a{color:var(--accent)}.tag{font-size:10px;font-weight:700;letter-spacing:.1em}#route{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;margin-top:9px;align-items:center}select{width:100%;min-width:0;font-size:14px;font-weight:600}#to{color:var(--accent)}#info{padding:5px 10px;min-height:32px;border-radius:50%;font-weight:bold}
+#map{position:absolute;top:calc(100% + 10px);left:0;width:106px;padding:5px;background:var(--panel);border:1px solid #ffffff28;border-radius:16px;transition:width .2s}#map.big{width:min(80vw,34vh,330px)}svg{display:block;width:100%}
+#prompt{font-size:19px;letter-spacing:-.03em}#distance{font-variant-numeric:tabular-nums}#progress{width:100%;margin:9px 0;height:20px}#start{flex:1;background:var(--accent);color:#161210;font-weight:750}#reset{font-size:21px;padding:4px 12px}small{color:#c1c5ce;font-size:12px;display:block;text-align:center;margin-top:9px}output{position:fixed;top:49%;left:50%;width:min(90vw,380px);text-align:center;transform:translate(-50%,-50%);padding:15px;background:var(--panel);border-radius:14px}
+dialog{max-width:min(92vw,440px);background:#191c22;color:white;border:1px solid #ffffff22;border-radius:22px;line-height:1.55;padding:22px}dialog::backdrop{background:#0009}h2{margin:0;font-size:21px}
+@media(max-height:550px){header{left:10px;transform:none;width:45%;top:8px}footer{left:auto;right:10px;transform:none;width:46%;bottom:8px}#map{width:80px}small,.tag{display:none}}
+</style></head>
+<body>
+<header><div class="row"><img src="icon.png" alt=""><strong>NAMMA SPACE</strong><span class="tag">3D DEMO</span><button id="info" aria-label="About this demo">i</button></div>
+<div id="route"><select id="from" aria-label="Starting point"></select><b>→</b><select id="to" aria-label="Destination"></select></div>
+<button id="map" aria-label="Expand or shrink floor plan"><svg viewBox="-11 -9 21 25"><g id="floor"></g><path id="line" fill="none" stroke="#ffa449" stroke-width=".45" stroke-linejoin="round"/><circle id="goal" r=".8" fill="#ffa449"/><path id="here" fill="#fff" stroke="#111" stroke-width=".15" d="M0 -1.45 L1 1 L0 .6 L-1 1Z"/></svg></button></header>
+<output>Opening Powai…</output>
+<footer><div class="row"><strong id="prompt">Preparing route</strong><b id="distance"></b></div>
+<input id="progress" type="range" min="0" max="1000" value="0" aria-label="Route progress" disabled>
+<div class="row"><button id="start" disabled>Start route</button><button id="motion" disabled>Motion off</button><button id="reset" aria-label="Restart route">↺</button></div>
+<small id="hint">Virtual walkthrough · Drag to look around</small></footer>
+<dialog id="about"><div class="row"><h2>Powai · Navigation test</h2><button id="close">Close</button></div>
+<p>Choose a route and tap <b>Start route</b>. Follow the floor arrows through the reconstructed office. Drag to look around, scrub to any point or tap the map to enlarge it.</p>
+<p><b>Motion</b> lets you look around by turning your phone. Travel is simulated. Stay seated. This browser demo does not use the camera or locate you in the building.</p>
+<p><b>Native ARKit test</b> · Requires a Mac, Xcode and an iPhone. <a href="Namma-Space-iOS.zip">Download the Xcode project</a>, unzip and open PowaiAR.xcodeproj. Choose your Team under Signing &amp; Capabilities, set a unique bundle ID, select the connected iPhone with Developer Mode on and press Run.</p>
+<p>Use Testing for motion tracking in the model. Live AR requires on-site calibration and is experimental.</p></dialog>
+<script src="demo.js"></script>
+</body></html>
