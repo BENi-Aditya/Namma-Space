@@ -250,6 +250,45 @@ describe('live navigation', () => {
     live.close();
   });
 
+  it('moves the position to where the camera says when two matches agree and tracking does not', async () => {
+    const { live, host, feed, origin, priv } = await calibrated();
+    (host as { snap: (p: Vec3Tuple) => Vec3Tuple | null }).snap = (p) => [p[0], 0, p[2]];
+    feed(origin, 25, 0.5);
+    const relocalise = (priv as unknown as { relocalise(fix: object, sample: PoseSample): void }).relocalise.bind(live);
+    const sample = (x: number, z: number, t: number): PoseSample => ({ t, position: [x, 1.4, z], heading: { yaw: 25, pitch: 0 }, emulated: false, missing: false });
+    const f = [-Math.sin(25 * DEG), -Math.cos(25 * DEG)];
+    const model = priv.transform!;
+    // the camera places the user 2 m east of where tracking has them, and facing the same way
+    const a = sample(origin[0], origin[2], 100);
+    const here = model.position(a.position);
+    const fix1 = { position: [here[0] + 2, 1.4, here[2]], yaw: model.heading(a.heading).yaw, pitch: 0, inliers: 40 };
+    relocalise(fix1, a);
+    // a second match after walking 1 m forward: the same 2 m offset
+    const b = sample(origin[0] + f[0], origin[2] + f[1], 101.5);
+    const there = model.position(b.position);
+    relocalise({ position: [there[0] + 2, 1.4, there[2]], yaw: model.heading(b.heading).yaw, pitch: 0, inliers: 40 }, b);
+    const fixed = priv.transform!.position(b.position);
+    expect(fixed[0]).toBeCloseTo(there[0] + 2, 1);
+    expect(fixed[2]).toBeCloseTo(there[2], 1);
+    expect(live.getSnapshot().message).toMatch(/corrected/);
+    live.close();
+  });
+
+  it('ignores a single odd match and matches that already agree', async () => {
+    const { live, host, feed, origin, priv } = await calibrated();
+    (host as { snap: (p: Vec3Tuple) => Vec3Tuple | null }).snap = (p) => [p[0], 0, p[2]];
+    feed(origin, 25, 0.5);
+    const relocalise = (priv as unknown as { relocalise(fix: object, sample: PoseSample): void }).relocalise.bind(live);
+    const a: PoseSample = { t: 100, position: origin, heading: { yaw: 25, pitch: 0 }, emulated: false, missing: false };
+    const model = priv.transform!;
+    const here = model.position(origin);
+    relocalise({ position: [here[0] + 3, 1.4, here[2]], yaw: -65, pitch: 0, inliers: 40 }, a); // one match only
+    expect(priv.transform).toBe(model);
+    relocalise({ position: [here[0], 1.4, here[2]], yaw: model.heading(a.heading).yaw, pitch: 0, inliers: 40 }, { ...a, t: 105 }); // agrees
+    expect(priv.transform).toBe(model);
+    live.close();
+  });
+
   it('refuses to calibrate while the phone is looking at the floor', async () => {
     const s = setup();
     await s.live.open('lab');

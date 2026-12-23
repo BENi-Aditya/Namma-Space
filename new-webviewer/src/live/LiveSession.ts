@@ -105,9 +105,11 @@ const NO_SUPPORT: Support = { state: 'checking', message: 'Checking this deviceâ
 /** A hand-held phone is about this high when no floor is tracked. Metres. */
 const ASSUMED_HEIGHT = 1.4;
 /** Tolerance of the tracked path, metres: wider than the walking viewer's. */
-const LIVE_OFF_ROUTE = 1.5;
+const LIVE_OFF_ROUTE = 2;
 /** How long the user must stay off the route before it is replanned. */
-const LIVE_STRAY_MS = 2500;
+const LIVE_STRAY_MS = 4000;
+/** Seconds between camera checks once walking. */
+const RESCAN_SECONDS = 1.5;
 const GUIDE_MS = 100;
 /** How long the camera looks for the phone's position before offering the map. */
 const SCAN_SECONDS = 25;
@@ -166,7 +168,45 @@ export class LiveSession {
   private noCamera = false;
   get automatic(){return !this.campus && !this.noCamera && !!this.host.hall?.();}
 
+  private pendingFix: {fix:Fix; sample:PoseSample} | null = null;
+  private lastCorrection = -Infinity;
+
+  /**
+   * While walking, the camera keeps matching the room. When two matches agree with each other but not
+   * with where the phone's own tracking puts the user, the tracking is moved to where the camera says.
+   */
+  private relocalise(fix:Fix|null,sample:PoseSample){
+    const t=this.transform;
+    if(!t || !fix || !this.source || sample.t-this.lastCorrection<3)return;
+    const unit=t.scale;
+    const spot=this.host.snap(fix.position);
+    const inliers=(fix as Fix&{inliers?:number}).inliers??0;
+    if(!spot || inliers<18 || Math.abs(fix.pitch-sample.heading.pitch)>10 ||
+       fix.position[1]-spot[1]<.55*unit || fix.position[1]-spot[1]>2.3*unit)return;
+    const here=t.position(sample.position);
+    const off=Math.hypot(fix.position[0]-here[0],fix.position[2]-here[2])/unit;
+    const turn=Math.abs(wrapDegrees(t.heading(sample.heading).yaw-fix.yaw));
+    if(off<.4 && turn<6){this.pendingFix=null;return;}   // tracking agrees with the camera
+    if(off>10){this.pendingFix=null;return;}
+    const prev=this.pendingFix;
+    this.pendingFix={fix,sample};
+    if(!prev || sample.t-prev.sample.t>12 || sample.t<=prev.sample.t)return;
+    // the earlier match, carried forward by the phone's own movement, must land on this one
+    const carried=calibrateFromHeading({anchor:{xr:prev.sample.position,model:prev.fix.position},
+      deviceYaw:prev.sample.heading.yaw,modelYaw:prev.fix.yaw,scale:unit,xrFloorY:prev.sample.position[1]});
+    const p=carried.position(sample.position);
+    if(Math.hypot(p[0]-fix.position[0],p[2]-fix.position[2])>.5*unit ||
+       Math.abs(wrapDegrees(carried.heading(sample.heading).yaw-fix.yaw))>7)return;
+    this.transform=calibrateFromHeading({anchor:{xr:sample.position,model:spot},deviceYaw:sample.heading.yaw,
+      modelYaw:fix.yaw,scale:unit,xrFloorY:this.xrFloorY});
+    this.resetFilters();
+    this.pendingFix=null;
+    this.lastCorrection=sample.t;
+    this.flash('Position corrected from the camera.');
+  }
+
   private locate(fix:Fix|null,sample:PoseSample){
+    if(this.snapshot.phase==='tracking'){this.relocalise(fix,sample);return;}
     if(this.snapshot.phase!=='aligning' || !(this.source instanceof WebXrPoseSource))return;
     const unit=this.host.unitsPerMeter();
     const spot=fix && this.host.snap(fix.position);
@@ -193,8 +233,9 @@ export class LiveSession {
     this.facingOverride=fix.yaw;
     this.preview();
     if(this.snapshot.error){this.hasStart=false;return;}
-    this.source.finishScan();
     this.lock(sample);
+    // keep looking while walking: the camera corrects drift and a start that was a little off
+    this.source.scanGap = RESCAN_SECONDS;
   }
 
   private source: PoseSource | null = null;

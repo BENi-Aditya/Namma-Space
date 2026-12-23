@@ -109,6 +109,9 @@ export class WebXrPoseSource implements PoseSource {
    */
   private scanner?: ReturnType<typeof hallCamera>;
   finishScan() { this.scanner?.stop(); this.scanner=undefined; }
+  /** Seconds between camera checks (0: as fast as they finish). Slower while walking, to spare the battery. */
+  scanGap = 0;
+  private lastScan = -Infinity;
   constructor(private overlay: HTMLElement, private locate?: (fix:Fix|null,sample:PoseSample)=>void, private failure?:()=>void, private model?: string) {}
 
   async start() {
@@ -178,7 +181,10 @@ export class WebXrPoseSource implements PoseSource {
   };
 
   private emit(sample: PoseSample) {
-    if(sample.view && !this.ending)this.scanner?.capture(sample);
+    if(sample.view && !this.ending && sample.t-this.lastScan>=this.scanGap){
+      this.lastScan=sample.t;
+      this.scanner?.capture(sample);
+    }
     this.samples.forEach((cb) => cb(sample));
   }
 
