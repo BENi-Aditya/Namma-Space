@@ -7,7 +7,7 @@ type RawView = XRView & {camera?: {width:number; height:number}};
 // The camera texture is opaque and only valid during the current XR animation
 // frame. Sample it into our own reduced framebuffer; never export camera data.
 export function hallCamera(session: XRSession, gl: WebGLRenderingContext,
-  result: (fix: Fix | null, sample: PoseSample) => void, fail: () => void) {
+  result: (fix: Fix | null, sample: PoseSample) => void, fail: () => void, model = 'auditorium_30k_room_only') {
   const binding = new XRWebGLBinding(session,gl) as XRWebGLBinding & {
     getCameraImage(camera: NonNullable<RawView['camera']>): WebGLTexture;
   };
@@ -33,6 +33,7 @@ export function hallCamera(session: XRSession, gl: WebGLRenderingContext,
   gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
   const fb=gl.createFramebuffer(), color=gl.createTexture();
   const worker=new Worker(new URL('./locate.worker.js',import.meta.url),{type:'module'});
+  worker.postMessage({model});
   let pending: PoseSample | null=null, stopped=false;
   worker.onerror=()=>{if(!stopped) fail();};
   worker.onmessage=({data})=>{

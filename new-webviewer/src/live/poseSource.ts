@@ -109,7 +109,7 @@ export class WebXrPoseSource implements PoseSource {
    */
   private scanner?: ReturnType<typeof hallCamera>;
   finishScan() { this.scanner?.stop(); this.scanner=undefined; }
-  constructor(private overlay: HTMLElement, private locate?: (fix:Fix|null,sample:PoseSample)=>void, private failure?:()=>void) {}
+  constructor(private overlay: HTMLElement, private locate?: (fix:Fix|null,sample:PoseSample)=>void, private failure?:()=>void, private model?: string) {}
 
   async start() {
     const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
@@ -150,7 +150,7 @@ export class WebXrPoseSource implements PoseSource {
     }
 
     if(this.locate) {
-      try {this.scanner=hallCamera(session,gl,this.locate,this.failure!);}
+      try {this.scanner=hallCamera(session,gl,this.locate,this.failure!,this.model);}
       catch {await session.end().catch(()=>{});throw Error('This device cannot read AR camera frames.');}
     }
     session.addEventListener('end', this.sessionEnded);

@@ -173,6 +173,9 @@ const INITIAL: Snapshot = {
   live: false,
 };
 
+/** Rooms with a landmark map, so AR can find where the phone is from its camera. */
+const LANDMARK_MODELS = ['auditorium_30k_room_only', 'auditorium-img-3324-clean-fb9c67', 'img2988'];
+
 export class ViewerSession {
   readonly camera = new CameraController();
   readonly geometry = new GeometryController(this.camera);
@@ -1005,7 +1008,8 @@ export class ViewerSession {
       },
       overlay: () => this.liveOverlay,
       // always through route(): after a new room is loaded the old layer belongs to a dead scene
-      hall: () => this.library?.model.id === 'auditorium_30k_room_only',
+      hall: () => LANDMARK_MODELS.includes(this.library?.model.id ?? ''),
+      landmarkModel: () => this.library?.model.id ?? null,
       route: {
         setRoute: (path, unit) => this.route()?.setRoute(path, unit),
         setProgress: (segment, feet) => this.route()?.setProgress(segment, feet),

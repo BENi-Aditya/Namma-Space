@@ -67,9 +67,9 @@ function Setup({ session, live, s }: { session: ViewerSession; live: LiveSession
   const pois = session.getSnapshot().pois.filter((p) => !p.hidden);
   const sorted = [...pois].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const ok = s.support.state === 'ok';
-  if(live.automatic)return <section className="ns-live-card" aria-label="Auditorium AR">
+  if(live.automatic)return <section className="ns-live-card" aria-label="AR Directions">
     <header><strong>AR Directions</strong><button onClick={()=>live.close()}>Close</button></header>
-    <p>Choose a destination and point your camera at the auditorium. Images are matched on this device.</p>
+    <p>Choose a destination and point your camera around the room. Camera images are matched on this device and never uploaded.</p>
     <select aria-label="Destination" disabled={!ok} value={s.destinationId??''} onChange={e=>{
       live.setDestination(e.target.value);
       live.begin('webxr');
@@ -190,8 +190,9 @@ function Quality({ s }: { s: LiveSnapshot }) {
 
 function Align({ live, s }: { live: LiveSession; s: LiveSnapshot }) {
   if(live.automatic)return <section className="ns-live-hud" role="status">
-    <strong>Finding you in the auditorium</strong>
-    <p>{s.error || s.message || 'Allow camera access. Hold still and look across the hall.'}</p>
+    <strong>Finding where you are</strong>
+    <p>{s.error || s.message || 'Allow camera access. Hold still and look slowly around the room.'}</p>
+    <button onClick={()=>live.fallbackToMap('Skipped the camera search.')}>Mark my spot on the map instead</button>
     <button onClick={()=>live.close()}>Cancel</button>
   </section>;
   const starting = s.phase === 'starting';

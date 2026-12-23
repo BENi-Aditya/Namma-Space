@@ -42,6 +42,8 @@ export interface LiveHost {
   endLive(): void;
   /** Element shown over the camera view in an AR session. */
   hall?(): boolean;
+  /** The model whose landmark map matches the camera, when there is one. */
+  landmarkModel?(): string | null;
   overlay(): HTMLElement | null;
   route: {
     setRoute(path: Vec3Tuple[], unitsPerMeter: number): void;
@@ -107,6 +109,8 @@ const LIVE_OFF_ROUTE = 1.5;
 /** How long the user must stay off the route before it is replanned. */
 const LIVE_STRAY_MS = 2500;
 const GUIDE_MS = 100;
+/** How long the camera looks for the phone's position before offering the map. */
+const SCAN_SECONDS = 25;
 /** How far ahead of the start the user is asked to face. Metres. */
 const FACE_AHEAD = 2.5;
 
@@ -144,7 +148,23 @@ export class LiveSession {
   private listeners = new Set<() => void>();
   private guideCanvas: HTMLCanvasElement | null = null;
   private previousFix: {fix:Fix; sample:PoseSample} | null = null;
-  get automatic(){return !this.campus && !!this.host.hall?.();}
+  private scanTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * The camera could not tell where the phone is (a bare wall, poor light, or a phone that will not
+   * share its camera): end the scan and let the user mark their spot on the map, which always works.
+   */
+  fallbackToMap(reason: string) {
+    if (!this.source) return;
+    this.noCamera = true;
+    this.hasStart = false;
+    this.restart();
+    this.set({ message: `${reason} Tap the map where you are standing.` });
+  }
+
+  /** This phone cannot read the AR camera, so positions are chosen on the map instead. */
+  private noCamera = false;
+  get automatic(){return !this.campus && !this.noCamera && !!this.host.hall?.();}
 
   private locate(fix:Fix|null,sample:PoseSample){
     if(this.snapshot.phase!=='aligning' || !(this.source instanceof WebXrPoseSource))return;
@@ -376,8 +396,8 @@ export class LiveSession {
     }
     const source = mode === 'webxr' ? new WebXrPoseSource(overlay!,this.automatic ? (fix,sample)=>this.locate(fix,sample) : undefined,()=>{
       this.restart();
-      this.set({error:'Camera matching failed. Check AR camera permissions and reload the auditorium.'});
-    }) : new SimulatedPoseSource();
+      this.set({error:'Camera matching failed. Check AR camera permissions and reload the page.'});
+    }, this.host.landmarkModel?.() ?? undefined) : new SimulatedPoseSource();
     this.source = source;
     this.stopping = false;
     this.set({ phase: 'starting', mode, error: null, message: null, quality: 'limited', canLock: false });
@@ -388,11 +408,20 @@ export class LiveSession {
         if (this.source !== source) return;
         this.monitor.reset();
         this.set({ phase: 'aligning', floorTracked: source.floorTracked, message: null });
+        if (this.automatic && mode === 'webxr') this.scanTimer = globalThis.setTimeout(() => this.snapshot.phase === 'aligning' && this.fallbackToMap('The camera could not recognise this spot.'), SCAN_SECONDS * 1000);
         this.timer = globalThis.setInterval(() => this.guide(), GUIDE_MS);
       },
       (err) => {
         if (this.source !== source) return;
         this.cleanupSource();
+        // a phone that will not hand over the camera image can still navigate: the user marks their spot
+        const noCamera = this.automatic && mode === 'webxr' && (err instanceof DOMException ? err.name === 'NotSupportedError' : /camera/i.test(String((err as Error)?.message)));
+        if (noCamera) {
+          this.noCamera = true;
+          this.hasStart = false;
+          this.set({ phase: 'setup', mode: null, error: null, message: 'This phone does not let the page read the AR camera, so it cannot find you by itself. Tap the map where you are standing.' });
+          return;
+        }
         this.set({ phase: 'setup', mode: null, error: mode === 'webxr' ? explainSessionError(err) : String(err instanceof Error ? err.message : err) });
       },
     );
@@ -404,6 +433,7 @@ export class LiveSession {
   }
 
   private cleanupSource() {
+    globalThis.clearTimeout(this.scanTimer);
     this.guideCanvas = null;
     this.host.setPerformance(false);
     this.detach.forEach((d) => d());
