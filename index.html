@@ -13,9 +13,18 @@ header{top:max(12px,env(safe-area-inset-top))}footer{bottom:max(14px,env(safe-ar
 #prompt{font-size:19px;letter-spacing:-.03em}#distance{font-variant-numeric:tabular-nums}#progress{width:100%;margin:9px 0;height:20px}#start{flex:1;background:var(--accent);color:#161210;font-weight:750}#reset{font-size:21px;padding:4px 12px}small{color:#c1c5ce;font-size:12px;display:block;text-align:center;margin-top:9px}output{position:fixed;top:49%;left:50%;width:min(90vw,380px);text-align:center;transform:translate(-50%,-50%);padding:15px;background:var(--panel);border-radius:14px}
 dialog{max-width:min(92vw,440px);background:#191c22;color:white;border:1px solid #ffffff22;border-radius:22px;line-height:1.55;padding:22px}dialog::backdrop{background:#0009}h2{margin:0;font-size:21px}
 @media(max-height:550px){header{left:10px;transform:none;width:45%;top:8px}footer{left:auto;right:10px;transform:none;width:46%;bottom:8px}#map{width:80px}small,.tag{display:none}}
+
+#tabs{display:flex;gap:5px;margin-top:9px}#tabs button{flex:1;min-height:35px;padding:6px;font-size:13px;font-weight:650}
+#tabs .selected{color:#111;background:#ffab5c}
+#cameraBox{position:absolute;right:0;top:calc(100% + 10px);width:132px;background:#101215;border-radius:14px;overflow:hidden;border:1px solid #ffffff45}
+video{display:block;width:100%}#cameraBox canvas{position:absolute;width:100%;height:100%}#cameraBox span{position:absolute;bottom:0;left:0;width:100%;text-align:center;background:#111b;padding:4px;font-size:11px}
+#hint{line-height:1.4}footer{z-index:2}#hint a{font-weight:700}
+@media(max-height:620px){#cameraBox{max-width:90px}#tabs button{font-size:11px}#route{margin-top:4px}#map{width:70px}}
 </style></head>
 <body>
 <header><div class="row"><img src="icon.png" alt=""><strong>NAMMA SPACE</strong><span class="tag">3D DEMO</span><button id="info" aria-label="About this demo">i</button></div>
+<div id="tabs"><button class="selected" id="tour">Guided tour</button><button id="camera">Camera test</button></div>
+<div id="cameraBox" hidden><video muted playsinline autoplay></video><canvas id="overlay"></canvas><span id="lock">Find marker</span></div>
 <div id="route"><select id="from" aria-label="Starting point"></select><b>→</b><select id="to" aria-label="Destination"></select></div>
 <button id="map" aria-label="Expand or shrink floor plan"><svg viewBox="-11 -9 21 25"><g id="floor"></g><path id="line" fill="none" stroke="#ffa449" stroke-width=".45" stroke-linejoin="round"/><circle id="goal" r=".8" fill="#ffa449"/><path id="here" fill="#fff" stroke="#111" stroke-width=".15" d="M0 -1.45 L1 1 L0 .6 L-1 1Z"/></svg></button></header>
 <output>Opening Powai…</output>
@@ -25,8 +34,9 @@ dialog{max-width:min(92vw,440px);background:#191c22;color:white;border:1px solid
 <small id="hint">Virtual walkthrough · Drag to look around</small></footer>
 <dialog id="about"><div class="row"><h2>Powai · Navigation test</h2><button id="close">Close</button></div>
 <p>Choose a route and tap <b>Start route</b>. Follow the floor arrows through the reconstructed office. Drag to look around, scrub to any point or tap the map to enlarge it.</p>
-<p><b>Motion</b> lets you look around by turning your phone. Travel is simulated. Stay seated. This browser demo does not use the camera or locate you in the building.</p>
-<p><b>Native ARKit test</b> · Requires a Mac, Xcode and an iPhone. <a href="Namma-Space-iOS.zip">Download the Xcode project</a>, unzip and open PowaiAR.xcodeproj. Choose your Team under Signing &amp; Capabilities, set a unique bundle ID, select the connected iPhone with Developer Mode on and press Run.</p>
+<p><b>Motion</b> lets you look around by turning your phone. Travel is simulated. Stay seated. The guided tour uses a simulated position.</p>
+<p><b>Camera test</b> · Open <a href="marker.html" target="_blank">the marker</a> on a laptop. Aim the rear camera at it and move the phone closer or farther to travel along the route. Hold pauses travel so you can reposition. Frames stay on your phone. This does not locate you in the building.</p>
+<p><b>Native ARKit test</b> · Requires a Mac, Xcode and an iPhone. <a href="https://github.com/BENi-Aditya/AR-iPhone">Open the Xcode repository</a>, unzip and open PowaiAR.xcodeproj. Choose your Team under Signing &amp; Capabilities, set a unique bundle ID, select the connected iPhone with Developer Mode on and press Run.</p>
 <p>Use Testing for motion tracking in the model. Live AR requires on-site calibration and is experimental.</p></dialog>
-<script src="demo.js"></script>
+<script src="demo.js"></script><script src="camera.js"></script>
 </body></html>

@@ -22,6 +22,7 @@ function route(a,b){
 function stopMotion(){sensor=false;base=null;clearTimeout(timer);removeEventListener('deviceorientation',orient);motion.textContent='Motion off';el('hint').textContent='Virtual walkthrough · Drag to look around'}
 function centre(){yaw=tilt=0;base=null}
 function reset(){
+ if(window.cameraActive)window.clearTracking();
  playing=false;d=0;centre();
  if(from.value===to.value)to.value=from.value==='Juspay PS-9'?'Lift lobby':'Juspay PS-9';
  for(const opt of to.options)opt.disabled=opt.value===from.value;
@@ -49,7 +50,7 @@ function draw(){
  const goal=points[to.value];
  el('line').setAttribute('d','M'+x+' '+(-y)+parts.slice(k+1).map(n=>' L'+n.x+' '+(-n.y)).join('')+' L'+goal[0]+' '+(-goal[1]));
  slider.value=d/total*1000;
- play.textContent=playing?'Pause':arrived?'Replay':d?'Resume':'Start route';
+ if(window.cameraActive) window.cameraLabel(arrived); else play.textContent=playing?'Pause':arrived?'Replay':d?'Resume':'Start route';
  if(ready)window.showPose([x,y,Math.sin(angle),Math.cos(angle),Math.max(-1.2,Math.min(.7,-.42+tilt)),1.51,arrows]);
 }
 function tick(t){
@@ -59,7 +60,7 @@ function tick(t){
  draw();if(playing)requestAnimationFrame(tick);
 }
 function pause(){playing=false;draw()}
-play.onclick=()=>{if(playing)return pause();if(d>=total)d=0;centre();playing=true;last=performance.now();tick(last)};
+play.onclick=()=>{if(window.cameraActive)return window.toggleTracking();if(playing)return pause();if(d>=total)d=0;centre();playing=true;last=performance.now();tick(last)};
 from.onchange=to.onchange=el('reset').onclick=reset;
 slider.oninput=()=>{d=total*(slider.value/1000);centre();pause()};
 el('map').onclick=()=>el('map').classList.toggle('big');
@@ -91,10 +92,10 @@ async function boot(){
  await load('powai.js');
  for(let i=0;i<600&&!window.showPose&&!out.textContent.includes('unavailable');i++)await new Promise(r=>setTimeout(r,100));
  if(!window.showPose)throw Error();
- const c=document.querySelector('canvas');
- c.onpointerdown=e=>{stopMotion();drag=[e.clientX,e.clientY,yaw,tilt];c.setPointerCapture(e.pointerId);pause()};
+ const c=document.querySelector('body > canvas');
+ c.onpointerdown=e=>{if(window.cameraActive)return;stopMotion();drag=[e.clientX,e.clientY,yaw,tilt];c.setPointerCapture(e.pointerId);pause()};
  c.onpointermove=e=>{if(drag){yaw=drag[2]-(e.clientX-drag[0])*.006;tilt=drag[3]+(e.clientY-drag[1])*.005;draw()}};
  c.onlostpointercapture=()=>drag=null;
- ready=true;motion.disabled=slider.disabled=play.disabled=false;draw()
+ ready=true;motion.disabled=slider.disabled=play.disabled=false;if(window.cameraActive)slider.disabled=true;draw()
 }
 boot().catch(()=>{out.hidden=false;out.innerHTML='Could not load 3D. Open in Safari or Chrome with WebGL enabled. <a href="./">Retry</a>'});
