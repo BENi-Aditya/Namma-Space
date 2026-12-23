@@ -2,6 +2,14 @@
 
 Smartphone captures to indoor 3D reconstruction and browser exploration, for IIT Bombay Techfest 2026-27. Team ID: **TM-C2093A5006E** (provided by team owner; portal registration not independently checked).
 
+## AR iPhone
+
+[**Open the standalone iPhone repository**](https://github.com/BENi-Aditya/AR-iPhone) · [Download the Xcode project](https://github.com/BENi-Aditya/AR-iPhone/archive/refs/heads/main.zip)
+
+On a Mac, unzip the project and open **PowaiAR.xcodeproj**. Connect your iPhone, select your signing team and a unique bundle identifier, then run with **⌘R**. Both models are bundled. Start with **Testing → Lift lobby → Juspay PS-9**. Live AR is an on-site pilot requiring calibration.
+
+The **AR iPhone** folder links to the tested revision as a Git submodule. To fetch it in this checkout, run `git submodule update --init -- "AR iPhone"`.
+
 ## Explore Powai on Windows
 
 **[Download the Windows ZIP (42.3 MiB)](https://raw.githubusercontent.com/BENi-Aditya/Namma-Space/feature/powai-navigation/Juspay-AR/Architectural-Reconstruction/V4/Share/Namma-Space-Powai-Windows.zip)** · [Windows walkthrough and import guide](Juspay-AR/Architectural-Reconstruction/V4/Share/README.md) · [Open the model folder](Juspay-AR/Architectural-Reconstruction/V4/Share) · [iPhone motion testing](Juspay-AR/PowaiAR/README.md)
